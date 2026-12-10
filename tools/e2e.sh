@@ -96,6 +96,7 @@
 #   SELFTEST=oak-fence tools/e2e.sh # phase 29 expects east NOT to be copied: exit 1
 #   SELFTEST=oak-wall tools/e2e.sh   # phase 30 expects east NOT to be copied: exit 1
 #   SELFTEST=mossy-wall tools/e2e.sh # phase 31 expects north NOT to be copied: exit 1
+#   SELFTEST=mossy-stone-brick tools/e2e.sh # phase 32 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2299,6 +2300,52 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_mossy_wall_state)"
 
 echo "PASS-mossy-wall: a placed vanilla mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_mossy_cobblestone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 32. THE SIX-PROPERTY MOSSY STONE-BRICK WALL PAIR: the jar's blockstate is the
+# same nine-way multipart over `up` and the four sides' low/tall values, and its
+# four leaf meshes parent to the already-carried wall template chain. 26.3's
+# mossy stone-brick wall declares the same six properties (324 states):
+# east/north/south/west are three-valued (`low`/`none`/`tall`), plus
+# `up` and `waterlogged`. All six are copied. The rig mirrors phase 30's solid
+# same-height neighbours with the west side open for a clickable face.
+# SELFTEST=mossy-stone-brick inverts `north`.
+say "phase 32: the six-property mossy stone-brick wall pair copies east, north, south, up, waterlogged and west"
+CURX=$(ctl state | jq -r '.player.position[0] | floor')
+CURZ=$(ctl state | jq -r '.player.position[2] | floor')
+SWALL_X=$((CURX+24)); SWALL_Y=101; SWALL_Z=$((CURZ+24))
+ctl command "setblock $((SWALL_X+1)) $SWALL_Y $SWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $SWALL_X $SWALL_Y $((SWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $SWALL_X $SWALL_Y $((SWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $SWALL_X $((SWALL_Y+1)) $SWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $SWALL_X $SWALL_Y $SWALL_Z minecraft:mossy_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((SWALL_X-2)) $((SWALL_Y-1)) $SWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla mossy stone-brick wall before: $(block_name "$SWALL_X" "$SWALL_Y" "$SWALL_Z") / $(block_state "$SWALL_X" "$SWALL_Y" "$SWALL_Z")"
+[ "$(block_name "$SWALL_X" "$SWALL_Y" "$SWALL_Z")" = minecraft:mossy_stone_brick_wall ] \
+    || fail "the game refused the vanilla mossy stone-brick wall: $(block_state "$SWALL_X" "$SWALL_Y" "$SWALL_Z")"
+ctl tp "$((SWALL_X-1)).5" "$((SWALL_Y+1))" "$((SWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$SWALL_X" "$SWALL_Y" "$SWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the mossy stone-brick wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$SWALL_X" "$SWALL_Y" "$SWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla mossy stone-brick wall: $reply"
+ctl wait 6
+converted_stone_brick_wall_id=$(block_name "$SWALL_X" "$SWALL_Y" "$SWALL_Z")
+converted_stone_brick_wall_state=$(block_state "$SWALL_X" "$SWALL_Y" "$SWALL_Z")
+echo "mossy stone-brick wall after the reinforcer: $converted_stone_brick_wall_id / $converted_stone_brick_wall_state"
+if [ "$SELFTEST" = mossy-stone-brick ]; then
+    [ "$converted_stone_brick_wall_state" = "securitycraft:reinforced_mossy_stone_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_stone_brick_wall_state)"
+fi
+[ "$converted_stone_brick_wall_id" = securitycraft:reinforced_mossy_stone_brick_wall ] \
+    || fail "the mossy stone-brick wall did not convert to the reinforced counterpart ($converted_stone_brick_wall_id)"
+[ "$converted_stone_brick_wall_state" = "securitycraft:reinforced_mossy_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_stone_brick_wall_state)"
+
+echo "PASS-mossy-stone-brick-wall: a placed vanilla mossy_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_mossy_stone_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
