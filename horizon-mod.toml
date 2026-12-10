@@ -1,6 +1,6 @@
 id = "securitycraft"
 name = "SecurityCraft"
-version = "0.2.23"
+version = "0.2.24"
 description = """SecurityCraft's keypad and reinforced door: a keypad stores a salted digest of a typed code,
 asks for it on a drawn panel of keys and, on a match, powers itself for three seconds; a reinforced
 door beside it opens on that redstone signal and closes when it runs out. The keypad's placer is its
@@ -21,8 +21,8 @@ axis, the reinforced-oak-slab pair copies both its type and waterlogged state, a
 reinforced-oak-fence-gate pair copies facing, in_wall, open and powered, the reinforced-oak-fence pair copies east, north,
 south, waterlogged and west, and the reinforced-cobblestone-wall pair copies all six wall properties:
 east, north, south, up, waterlogged and west (the sides being low, none or tall), and the
-reinforced-mossy-cobblestone-wall and reinforced-mossy-stone-brick-wall pairs copy those same
-six, so a rotated log, a water-filled top
+reinforced-mossy-cobblestone-wall, reinforced-mossy-stone-brick-wall and
+reinforced-stone-brick-wall pairs copy those same six, so a rotated log, a water-filled top
 slab, an open fence gate or a wall with short and tall neighbours keeps its full state when
 reinforced. The cameras, the mines and the lasers are not ported yet."""
 authors = ["Geforce, bl4ckscor3, Redstone_Dubstep, and ChainmailPickaxe", "AdLf0208"]

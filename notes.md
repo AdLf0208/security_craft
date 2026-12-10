@@ -4908,3 +4908,191 @@ with the same solid-neighbour rig (west open for a clickable face), convert with
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
 `ctl block`; a new `SELFTEST=stone-brick-wall` must invert `north` and end `EXIT:1`. The mossy
 stone-brick wall phase 32 and the earlier pairs must stay green in the same leg.
+
+## Slice 25 — the six-property stone-brick wall pair — 0.2.24
+
+**Slice.** The verbatim `## Next slice` above: the **stone-brick wall pair**
+(`reinforced_stone_brick_wall` → `minecraft:stone_brick_wall`), the un-mossy sibling in the same
+conversion shape as phases 30–32, gate-green at pin
+**`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged). Class **content**,
+tier **deep**; the delivered shape is unchanged (one more conversion pair, static jar meshes, one
+pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new block entity, renderer,
+hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed this time).** The wall's own id — blockstate/model/
+loot filenames, the loot entry's `name`, the shaped recipe's result id and the lang line
+"Reinforced Stone Brick Wall" — is **`securitycraft:reinforced_stone_brick_wall`**, distinct from
+the jar's separate cube `reinforced_stone_bricks` ("Reinforced Stone Bricks"). That is the id this
+slice carries and converts to/from `minecraft:stone_brick_wall`.
+
+**Gate first — no renderer gap.**
+[`stone-brick-wall-inventory.log`](../../_shared/evidence/securitycraft/stone-brick-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded); **zero `builtin/entity`** (0 hits in 7 files); every leaf
+parents to the **already-carried** `template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/stone_bricks` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:stone_brick_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no missing
+parent → proceeded (no `blocked(<symbol>)`).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held eleven pairs and `converted_properties` had no stone-brick
+arm. Forwarded `cargo test --offline`
+([`stone-brick-wall-red.log`](../../_shared/evidence/securitycraft/stone-brick-wall-red.log)):
+
+```
+---- runtime::tests::a_stone_brick_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_stone_brick_wall_pair_converts_both_ways' panicked at src/runtime.rs:2207:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_stone_brick_wall")
+
+---- runtime::tests::converting_a_stone_brick_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_stone_brick_wall_copies_all_six_properties' panicked at src/runtime.rs:2222:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_stone_brick_wall"
+ right: "securitycraft:reinforced_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+
+test result: FAILED. 89 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` gained the twelfth pair, both stone-brick wall ids were added to the `WALL_PROPERTIES`
+arm, and the item and both wall ids were bound in `Hooks::register`.
+**91 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the twelfth conversion pair
+  in both directions and the fourth wall set copying all six properties in canonical order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:stone_brick_wall` template, hardness 2.0), lang line, creative-tab and pickaxe-tag
+  entries. No new texture (the meshes use `minecraft:block/stone_bricks`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both stone-brick wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone and mossy stone-brick
+  walls.
+- **Harness**: `tools/e2e.sh` phase 33 — place
+  `minecraft:stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 32's cell, see
+  the recorded flake below), close any menu, convert with the carried reinforcer, assert the
+  reinforced id and all six values from parsed `ctl block`; `SELFTEST=stone-brick-wall` inverts
+  `north` and ends `EXIT:1` (below).
+- **Version**: bumped to **0.2.24** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.24)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner — the logs say
+"forwarding … to the remote runner") and set **only** for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`; the remote `fits` answers the release-assets 404, as in
+slices 23–24), the launcher step (`launcher-game.sh build`) and the `--offscreen` e2e legs the
+port's ladder already requires. Logs in `../_shared/evidence/securitycraft/` (canonical e2e copies
+in `../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`stone-brick-wall-inventory.log`) |
+| Red | **89 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **91 passed**, 0 failed (`stone-brick-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`stone-brick-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + `cmp` | byte-identical (`stone-brick-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd443…` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`) | `0.2.24 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`stone-brick-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, 91 tests, EXIT 0 (`stone-brick-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`stone-brick-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-61da2eb372bf built`, EXIT 0 (`stone-brick-wall-launcher-build.log`) |
+| In-game PASS (phases 1–33) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-stone-brick-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=stone-brick-wall` | **FAIL + `EXIT:1`** at phase 33 (`securitycraft-e2e/e2e-11cd443-selftest-stone-brick-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 33 quoted from the default leg:
+
+```
+vanilla stone-brick wall before: minecraft:stone_brick_wall / minecraft:stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+stone-brick wall after the reinforcer: securitycraft:reinforced_stone_brick_wall / securitycraft:reinforced_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-stone-brick-wall: a placed vanilla stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_stone_brick_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`, `west=none`)
+are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase 31 (mossy
+cobblestone wall), phase 32 (mossy stone-brick wall) and every earlier phase stay green in the
+same leg. `SELFTEST=stone-brick-wall` inverts `north` and fails exactly there: "expected north NOT
+to be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed `ctl block`
+state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot assertion is
+unchanged and green in the same PASS leg.
+
+**Recorded harness flake (not a gameplay result).** The first default leg placed phase 33 by
+recomputing `+24` from the player's phase-32 vantage, landing at `(112,101,102)`; the interact
+answered `"block [112, 101, 102] is 34.0 blocks away, out of reach (5.0)"` and the leg ended
+`EXIT:1` at phase 33 with phases 30–32 green (kept as
+`securitycraft-e2e/e2e-11cd443-stone-brick-wall-flake33.log`). The fix is harness-only: phase 33
+reuses phase 32's proven cell (`$SWALL_X/$SWALL_Y/$SWALL_Z`, rig re-set identically) — `tools/e2e.sh`
+is not packed, and the delivered package's sha256 is unchanged by the fix. The identical leg then
+passed unchanged (`PASS` + `EXIT:0` above).
+
+**Recorded evidence tidy (not a gameplay result).** The first
+`check-e2e-logs.py securitycraft --strict` run after the legs failed on
+`repin-11cd443/e2e-default-slot.log` (no `EXIT:` line). It is byte-identical to slice 24's already
+renamed truncated capture `slot-default-capture.log` / `slot-default-truncated.log` (83,144 B,
+`cmp` clean both ways) — a duplicate reintroduced by a remote-evidence pullback — so it was renamed
+to `slot-default-capture-2.log`, following slice 23/24's practice of keeping slot wrapper logs out
+of the `e2e*.log` glob. The canonical PASS/FAIL verdict logs are untouched, and the gate is then
+green.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_stone_brick_wall` block/item → `minecraft:stone_brick_wall` conversion | **tested** — phase 33 (in-game at `11cd443`), inverted by `SELFTEST=stone-brick-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 33: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla stone-brick wall) | **unit test** `a_stone_brick_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `stone-brick-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.24**, **170,285 B**, SHA-256
+`01953ae564135f0c4fcbfc6cc4cede7e107991ad1ef7b92cd3f0a7fd871605a`, **253 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.23 (`544ffbab…7048a2`, 167,112 B, 244 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's stone-brick wall recipe is not carried**, exactly as for the other walls: it needs
+   `securitycraft:reinforced_stone_bricks`, the separate cube block (not yet carried); the
+   reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.23: simple reinforced blocks have
+   no block entity, so upstream's save→set→load-back is approximated by a stash that is not saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the cobblestone, mossy cobblestone and mossy stone-brick walls.
+
+### Changelog (0.2.24)
+
+> The stone-brick wall pair is carried and proven in game at pin `11cd443`: the jar's nine-way
+> multipart blockstate, four leaf meshes, item model and loot table (zero `builtin/entity`,
+> parents into the carried wall template chain), a twelfth conversion pair copying all six wall
+> properties in canonical order, and the tool-gated block-scoped tool part bound to both ids.
+> Phase 33 converts a placed
+> `minecraft:stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_stone_brick_wall` with all six values read from parsed `ctl block`,
+> inverted by `SELFTEST=stone-brick-wall`; phases 30–32 and all earlier phases stay green in the
+> same leg. Version 0.2.24.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
+
+## Next slice
+
+**Family:** the **end stone-brick wall pair** (`reinforced_end_stone_brick_wall` →
+`minecraft:end_stone_brick_wall`), the next `*_stone_brick_wall` sibling in the same gap line
+*"the whole reinforced-block family"*. Tier **deep** in the same conversion shape; no renderer,
+block entity or hook kind expected. Gate first: inventory the jar's end stone-brick wall meshes
+(textures `minecraft:block/end_stone_bricks`, leaf parents into the carried
+`template_reinforced_wall_*` chain — verified present in the jar), confirm zero `builtin/entity`
+and the 26.3 six-property schema (324 states, verified present for `minecraft:end_stone_brick_wall`),
+stopping with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place
+`minecraft:end_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 33's cell, do not
+recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
+reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
+`ctl block`; a new `SELFTEST=end-stone-brick-wall` must invert `north` and end `EXIT:1`. The
+stone-brick wall phase 33 and the earlier pairs must stay green in the same leg.

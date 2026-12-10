@@ -896,12 +896,12 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 /// `get(...)` returns `null`, so `convertBlock` returns `false` and the click
 /// passes through). The property-bearing pairs are the oak stairs, the oak log,
 /// the oak slab, the oak fence gate, the oak fence, the cobblestone wall and
-/// the mossy cobblestone wall and the mossy stone-brick wall; each pair's
-/// copied set is declared below.
+/// the mossy cobblestone wall, the mossy stone-brick wall and the stone-brick
+/// wall; each pair's copied set is declared below.
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 11] = [
+    const PAIRS: [(&str, &str); 12] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -933,6 +933,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
         (
             "securitycraft:reinforced_mossy_stone_brick_wall",
             "minecraft:mossy_stone_brick_wall",
+        ),
+        (
+            "securitycraft:reinforced_stone_brick_wall",
+            "minecraft:stone_brick_wall",
         ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
@@ -991,13 +995,14 @@ pub const FENCE_GATE_PROPERTIES: [&str; 4] = ["facing", "in_wall", "open", "powe
 /// is the canonical alphabetical serialisation order.
 pub const FENCE_PROPERTIES: [&str; 5] = ["east", "north", "south", "waterlogged", "west"];
 
-/// The six properties all three wall pairs declare. The jar's
-/// `reinforced_cobblestone_wall.json`, `reinforced_mossy_cobblestone_wall.json`
-/// and `reinforced_mossy_stone_brick_wall.json`
+/// The six properties all four wall pairs declare. The jar's
+/// `reinforced_cobblestone_wall.json`, `reinforced_mossy_cobblestone_wall.json`,
+/// `reinforced_mossy_stone_brick_wall.json` and
+/// `reinforced_stone_brick_wall.json`
 /// are nine-way multiparts over `up` and the four connection flags (only `low`
 /// and `tall` are named; a predicate may omit a value), but 26.3's
-/// `minecraft:cobblestone_wall`, `minecraft:mossy_cobblestone_wall` and
-/// `minecraft:mossy_stone_brick_wall` each
+/// `minecraft:cobblestone_wall`, `minecraft:mossy_cobblestone_wall`,
+/// `minecraft:mossy_stone_brick_wall` and `minecraft:stone_brick_wall` each
 /// declare all six (324 states): the side flags `east`/`north`/`south`/`west`
 /// are three-valued (`low`/`none`/`tall`) and `up`/`waterlogged` are booleans.
 /// Upstream's `convertTo*` copies every source property the target declares, so
@@ -1023,7 +1028,9 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
         | "minecraft:mossy_cobblestone_wall"
         | "securitycraft:reinforced_mossy_cobblestone_wall"
         | "minecraft:mossy_stone_brick_wall"
-        | "securitycraft:reinforced_mossy_stone_brick_wall" => &WALL_PROPERTIES,
+        | "securitycraft:reinforced_mossy_stone_brick_wall"
+        | "minecraft:stone_brick_wall"
+        | "securitycraft:reinforced_stone_brick_wall" => &WALL_PROPERTIES,
         _ => &[],
     }
 }
@@ -2196,6 +2203,49 @@ mod tests {
                 "minecraft:mossy_stone_brick_wall"
             ),
             "minecraft:mossy_stone_brick_wall"
+        );
+    }
+
+    #[test]
+    fn a_stone_brick_wall_pair_converts_both_ways() {
+        // The un-mossy sibling wall in IReinforcedBlock's two maps: its jar
+        // blockstate and leaf meshes exist and parent to the already-carried
+        // wall template chain (stone-brick-wall-inventory.log).
+        assert_eq!(
+            converted_block("minecraft:stone_brick_wall", true),
+            Some("securitycraft:reinforced_stone_brick_wall")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_stone_brick_wall", false),
+            Some("minecraft:stone_brick_wall")
+        );
+    }
+
+    #[test]
+    fn converting_a_stone_brick_wall_copies_all_six_properties() {
+        // 26.3's stone-brick wall declares the same six properties (324
+        // states) as the other walls: the three-valued sides
+        // east/north/south/west (low/none/tall), plus `up` and `waterlogged`.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]",
+                "securitycraft:reinforced_stone_brick_wall"
+            ),
+            "securitycraft:reinforced_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+        );
+        assert_eq!(
+            converted_state(
+                "minecraft:stone_brick_wall[east=none,north=tall,south=low,up=false,waterlogged=true,west=none]",
+                "securitycraft:reinforced_stone_brick_wall"
+            ),
+            "securitycraft:reinforced_stone_brick_wall[east=none,north=tall,south=low,up=false,waterlogged=true,west=none]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_stone_brick_wall",
+                "minecraft:stone_brick_wall"
+            ),
+            "minecraft:stone_brick_wall"
         );
     }
 }
