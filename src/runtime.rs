@@ -890,13 +890,17 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 /// Upstream's `IReinforcedBlock` keeps two `Map<Block, Block>` tables,
 /// `VANILLA_TO_SECURITYCRAFT` and `SECURITYCRAFT_TO_VANILLA`. The reinforcer walks
 /// the first (`to_reinforced = true`), the remover walks the second. The carried
-/// family is the three simple cube blocks whose 26.3 templates exist; a block
-/// outside the table has no conversion (upstream's `get(...)` returns `null`, so
-/// `convertBlock` returns `false` and the click passes through).
+/// family is the three simple cube blocks, the oak stairs, the oak log, the oak
+/// slab, the oak fence gate, the oak fence and the cobblestone wall whose 26.3
+/// templates exist; a block outside the table has no conversion (upstream's
+/// `get(...)` returns `null`, so `convertBlock` returns `false` and the click
+/// passes through). The property-bearing pairs are the oak stairs, the oak log,
+/// the oak slab, the oak fence gate, the oak fence, the cobblestone wall and
+/// the mossy cobblestone wall; each pair's copied set is declared below.
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 3] = [
+    const PAIRS: [(&str, &str); 10] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -905,6 +909,25 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
         (
             "securitycraft:reinforced_oak_planks",
             "minecraft:oak_planks",
+        ),
+        (
+            "securitycraft:reinforced_oak_stairs",
+            "minecraft:oak_stairs",
+        ),
+        ("securitycraft:reinforced_oak_log", "minecraft:oak_log"),
+        ("securitycraft:reinforced_oak_slab", "minecraft:oak_slab"),
+        (
+            "securitycraft:reinforced_oak_fence_gate",
+            "minecraft:oak_fence_gate",
+        ),
+        ("securitycraft:reinforced_oak_fence", "minecraft:oak_fence"),
+        (
+            "securitycraft:reinforced_cobblestone_wall",
+            "minecraft:cobblestone_wall",
+        ),
+        (
+            "securitycraft:reinforced_mossy_cobblestone_wall",
+            "minecraft:mossy_cobblestone_wall",
         ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
@@ -925,6 +948,136 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
 #[must_use]
 pub fn may_convert(owner: Option<u128>, player: u128) -> bool {
     owner.is_none_or(|owner| owner == player)
+}
+
+/// The blockstate properties the oak-stair pair and its vanilla counterpart
+/// share. Upstream's `IReinforcedBlock.convertTo*` copies every property of the
+/// source state the target also declares; the artefact's stair declares exactly
+/// these three.
+pub const CONVERTED_PROPERTIES: [&str; 3] = ["facing", "half", "shape"];
+
+/// The single property the oak-log pair declares, in both the jar's blockstate
+/// and the 26.3 `minecraft:oak_log` schema.
+pub const LOG_PROPERTIES: [&str; 1] = ["axis"];
+
+/// The two properties the oak-slab pair declares. The artefact's
+/// `ReinforcedSlabBlock` implements `SimpleWaterloggedBlock` (its class constant
+/// pool names `WATERLOGGED` and `SLAB_TYPE`), and 26.3's `minecraft:oak_slab`
+/// schema declares the same two (`type` bottom/double/top, `waterlogged`
+/// false/true — six states). Unlike the stair pair, both are copied, so the
+/// ruling is explicit rather than the earlier "waterlogged is not copied"
+/// simplification: the artefact declares it on this block.
+pub const SLAB_PROPERTIES: [&str; 2] = ["type", "waterlogged"];
+
+/// The four properties the oak-fence-gate pair declares. The jar's
+/// `reinforced_oak_fence_gate.json` varies `facing`/`in_wall`/`open` (its
+/// blockstate omits `powered` and wildcards it), and 26.3's
+/// `minecraft:oak_fence_gate` declares all four (32 states). Upstream's
+/// `convertTo*` copies every source property the target declares, so the gate
+/// copies all four; the order is the canonical alphabetical serialisation order.
+pub const FENCE_GATE_PROPERTIES: [&str; 4] = ["facing", "in_wall", "open", "powered"];
+
+/// The five properties the oak-fence pair declares. The jar's
+/// `reinforced_oak_fence.json` is a five-way multipart over the four connection
+/// flags (`east`/`north`/`south`/`west`) with no `waterlogged` variant (a
+/// predicate may omit a property), but 26.3's `minecraft:oak_fence` declares all
+/// five (`waterlogged` included, 32 states). Upstream's `convertTo*` copies
+/// every source property the target declares, so all five are copied; the order
+/// is the canonical alphabetical serialisation order.
+pub const FENCE_PROPERTIES: [&str; 5] = ["east", "north", "south", "waterlogged", "west"];
+
+/// The six properties both wall pairs declare. The jar's
+/// `reinforced_cobblestone_wall.json` and `reinforced_mossy_cobblestone_wall.json`
+/// are nine-way multiparts over `up` and the four connection flags (only `low`
+/// and `tall` are named; a predicate may omit a value), but 26.3's
+/// `minecraft:cobblestone_wall` and `minecraft:mossy_cobblestone_wall` each
+/// declare all six (324 states): the side flags `east`/`north`/`south`/`west`
+/// are three-valued (`low`/`none`/`tall`) and `up`/`waterlogged` are booleans.
+/// Upstream's `convertTo*` copies every source property the target declares, so
+/// all six are copied, in the canonical alphabetical serialisation order.
+pub const WALL_PROPERTIES: [&str; 6] = ["east", "north", "south", "up", "waterlogged", "west"];
+
+/// The properties a conversion copies for one target id. Upstream filters the
+/// source's properties by `defaultBlockState.hasProperty(property)`; here each
+/// carried pair's declared set is listed explicitly, in the canonical order its
+/// serialised state uses (alphabetical).
+#[must_use]
+pub fn converted_properties(target: &str) -> &'static [&'static str] {
+    match target {
+        "minecraft:oak_stairs" | "securitycraft:reinforced_oak_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:oak_log" | "securitycraft:reinforced_oak_log" => &LOG_PROPERTIES,
+        "minecraft:oak_slab" | "securitycraft:reinforced_oak_slab" => &SLAB_PROPERTIES,
+        "minecraft:oak_fence_gate" | "securitycraft:reinforced_oak_fence_gate" => {
+            &FENCE_GATE_PROPERTIES
+        }
+        "minecraft:oak_fence" | "securitycraft:reinforced_oak_fence" => &FENCE_PROPERTIES,
+        "minecraft:cobblestone_wall"
+        | "securitycraft:reinforced_cobblestone_wall"
+        | "minecraft:mossy_cobblestone_wall"
+        | "securitycraft:reinforced_mossy_cobblestone_wall" => &WALL_PROPERTIES,
+        _ => &[],
+    }
+}
+
+/// Build the target state's `/setblock` name from a source state, copying the
+/// properties the pair shares (upstream's `convertTo*`: start from the target's
+/// default state and copy each property the target also has). `source` is a
+/// serialised state — `id[facing=east,half=top,shape=inner_left]` — and `target`
+/// the plain target block id.
+#[must_use]
+pub fn converted_state(source: &str, target: &str) -> String {
+    let properties = converted_properties(target);
+    // Serialised states are `id[prop=value,...]`; a block with no properties is
+    // just the id. Only the properties the pair shares are carried over: a
+    // property the target does not declare is dropped (e.g. the stair pair
+    // drops `waterlogged`, while the slab pair declares and copies it; the gate
+    // pair declares and copies all four, the fence pair all five and the wall
+    // pairs all six), exactly as `defaultBlockState.hasProperty(property)`
+    // filters it upstream.
+    let Some((_, rest)) = source.split_once('[') else {
+        return target.to_owned();
+    };
+    let Some((props, _)) = rest.split_once(']') else {
+        return target.to_owned();
+    };
+    let copied: Vec<&str> = properties
+        .iter()
+        .filter_map(|key| {
+            props
+                .split(',')
+                .filter_map(|entry| entry.split_once('='))
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value)
+        })
+        .collect();
+    if copied.is_empty() {
+        return target.to_owned();
+    }
+    // `properties` is in the canonical alphabetical order the target state's
+    // serialisation uses (facing/half/shape, or axis).
+    let names = properties
+        .iter()
+        .zip(copied.iter())
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect::<Vec<_>>();
+    format!("{}[{}]", target, names.join(","))
+}
+
+/// The count a `BlockReinforcerMenu` result slot shows for `input_count` input
+/// blocks. Upstream caps the result at the tool's remaining durability when it
+/// is damageable (`min(count, max_damage - damage)`) and uses the whole count
+/// otherwise. The port's lvl1 reinforcer has no durability, so `None` means
+/// uncapped.
+#[must_use]
+pub fn menu_result_count(input_count: u32, durability_left: Option<u32>) -> u32 {
+    durability_left.map_or(input_count, |left| input_count.min(left))
+}
+
+/// How many input blocks remain after `taken` results are picked up. Upstream's
+/// `ReinforcerResultSlot.onTake` shrinks the input slot by the count taken.
+#[must_use]
+pub fn menu_take(input_count: u32, taken: u32) -> u32 {
+    input_count.saturating_sub(taken)
 }
 
 #[cfg(test)]
@@ -1682,6 +1835,316 @@ mod tests {
         assert!(
             may_convert(None, STRANGER),
             "an unowned reinforced cube converts for anyone"
+        );
+    }
+
+    #[test]
+    fn a_property_bearing_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps include the stair pair.
+        assert_eq!(
+            converted_block("minecraft:oak_stairs", true),
+            Some("securitycraft:reinforced_oak_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_oak_stairs", false),
+            Some("minecraft:oak_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_copies_the_shared_blockstate_properties() {
+        // convertToVanilla starts from the vanilla default state and copies each
+        // property the source has and the target declares: facing/half/shape.
+        let source = "securitycraft:reinforced_oak_stairs[facing=east,half=top,shape=inner_left]";
+        assert_eq!(
+            converted_state(source, "minecraft:oak_stairs"),
+            "minecraft:oak_stairs[facing=east,half=top,shape=inner_left]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state("securitycraft:reinforced_stone", "minecraft:stone"),
+            "minecraft:stone"
+        );
+        // Properties outside the shared set are not copied.
+        let with_other = "securitycraft:reinforced_oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=true]";
+        assert_eq!(
+            converted_state(with_other, "minecraft:oak_stairs"),
+            "minecraft:oak_stairs[facing=north,half=bottom,shape=straight]"
+        );
+    }
+
+    #[test]
+    fn a_log_pair_converts_both_ways() {
+        // The wider reinforced family: IReinforcedBlock's two maps also pair the
+        // rotated oak log with its vanilla counterpart.
+        assert_eq!(
+            converted_block("minecraft:oak_log", true),
+            Some("securitycraft:reinforced_oak_log")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_oak_log", false),
+            Some("minecraft:oak_log")
+        );
+    }
+
+    #[test]
+    fn converting_a_log_copies_the_axis() {
+        // convertTo* starts from the target's default (axis=y) and copies the
+        // source's axis, which is the only property this pair declares.
+        assert_eq!(
+            converted_state(
+                "minecraft:oak_log[axis=x]",
+                "securitycraft:reinforced_oak_log"
+            ),
+            "securitycraft:reinforced_oak_log[axis=x]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_oak_log[axis=z]",
+                "minecraft:oak_log"
+            ),
+            "minecraft:oak_log[axis=z]"
+        );
+        // A default-axis source leaves the target at its default state.
+        assert_eq!(
+            converted_state("securitycraft:reinforced_oak_log", "minecraft:oak_log"),
+            "minecraft:oak_log"
+        );
+    }
+
+    #[test]
+    fn a_slab_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the oak slab with its vanilla
+        // counterpart, as the jar's reinforced_oak_slab model chain shows.
+        assert_eq!(
+            converted_block("minecraft:oak_slab", true),
+            Some("securitycraft:reinforced_oak_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_oak_slab", false),
+            Some("minecraft:oak_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:oak_slab declares the same two properties, so convertTo*
+        // copies both — unlike the stair pair, whose waterlogged is dropped.
+        assert_eq!(
+            converted_state(
+                "minecraft:oak_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_oak_slab"
+            ),
+            "securitycraft:reinforced_oak_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_oak_slab[type=double,waterlogged=false]",
+                "minecraft:oak_slab"
+            ),
+            "minecraft:oak_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state("securitycraft:reinforced_oak_slab", "minecraft:oak_slab"),
+            "minecraft:oak_slab"
+        );
+    }
+
+    #[test]
+    fn the_menu_result_is_capped_by_the_tools_remaining_durability() {
+        // BlockReinforcerMenu.ReinforcerInputSlot.setChanged.
+        assert_eq!(
+            menu_result_count(5, None),
+            5,
+            "no durability: the whole count"
+        );
+        assert_eq!(
+            menu_result_count(5, Some(3)),
+            3,
+            "a damageable tool is capped at its remaining uses"
+        );
+        assert_eq!(
+            menu_result_count(2, Some(9)),
+            2,
+            "never more than the input"
+        );
+    }
+
+    #[test]
+    fn taking_the_result_consumes_the_input() {
+        // ReinforcerResultSlot.onTake shrinks the input by the count taken.
+        assert_eq!(menu_take(5, 2), 3);
+        assert_eq!(menu_take(1, 5), 0, "it never underflows");
+    }
+
+    #[test]
+    fn a_fence_gate_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the oak fence gate, whose jar
+        // blockstate and 26.3 template both exist, with its vanilla counterpart.
+        assert_eq!(
+            converted_block("minecraft:oak_fence_gate", true),
+            Some("securitycraft:reinforced_oak_fence_gate")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_oak_fence_gate", false),
+            Some("minecraft:oak_fence_gate")
+        );
+    }
+
+    #[test]
+    fn converting_a_fence_gate_copies_all_four_properties() {
+        // The gate declares four properties in both the jar's blockstate and
+        // 26.3: facing, in_wall, open and powered. convertTo* copies all four,
+        // in the canonical alphabetical order of the serialised target state.
+        assert_eq!(
+            converted_state(
+                "minecraft:oak_fence_gate[facing=east,open=true,powered=false,in_wall=false]",
+                "securitycraft:reinforced_oak_fence_gate"
+            ),
+            "securitycraft:reinforced_oak_fence_gate[facing=east,in_wall=false,open=true,powered=false]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_oak_fence_gate[facing=west,in_wall=true,open=false,powered=true]",
+                "minecraft:oak_fence_gate"
+            ),
+            "minecraft:oak_fence_gate[facing=west,in_wall=true,open=false,powered=true]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_oak_fence_gate",
+                "minecraft:oak_fence_gate"
+            ),
+            "minecraft:oak_fence_gate"
+        );
+    }
+
+    #[test]
+    fn a_fence_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the oak fence, whose jar
+        // blockstate and 26.3 template both exist, with its vanilla counterpart.
+        assert_eq!(
+            converted_block("minecraft:oak_fence", true),
+            Some("securitycraft:reinforced_oak_fence")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_oak_fence", false),
+            Some("minecraft:oak_fence")
+        );
+    }
+
+    #[test]
+    fn converting_a_fence_copies_all_five_properties() {
+        // The fence declares five properties in 26.3: east, north, south,
+        // waterlogged and west. convertTo* copies all five, in the canonical
+        // alphabetical order of the serialised target state.
+        assert_eq!(
+            converted_state(
+                "minecraft:oak_fence[east=true,north=false,south=true,west=false,waterlogged=false]",
+                "securitycraft:reinforced_oak_fence"
+            ),
+            "securitycraft:reinforced_oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_oak_fence[east=false,north=true,south=false,west=true,waterlogged=true]",
+                "minecraft:oak_fence"
+            ),
+            "minecraft:oak_fence[east=false,north=true,south=false,waterlogged=true,west=true]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state("securitycraft:reinforced_oak_fence", "minecraft:oak_fence"),
+            "minecraft:oak_fence"
+        );
+    }
+
+    #[test]
+    fn a_wall_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the cobblestone wall, whose jar
+        // blockstate and 26.3 template both exist, with its vanilla counterpart.
+        assert_eq!(
+            converted_block("minecraft:cobblestone_wall", true),
+            Some("securitycraft:reinforced_cobblestone_wall")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_cobblestone_wall", false),
+            Some("minecraft:cobblestone_wall")
+        );
+    }
+
+    #[test]
+    fn converting_a_wall_copies_all_six_properties() {
+        // 26.3's cobblestone wall declares six properties (324 states): the
+        // three-valued sides east/north/south/west (low/none/tall), plus `up`
+        // and `waterlogged`. convertTo* copies all six in canonical order.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]",
+                "securitycraft:reinforced_cobblestone_wall"
+            ),
+            "securitycraft:reinforced_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+        );
+        assert_eq!(
+            converted_state(
+                "minecraft:cobblestone_wall[east=tall,north=none,south=low,up=false,waterlogged=true,west=none]",
+                "securitycraft:reinforced_cobblestone_wall"
+            ),
+            "securitycraft:reinforced_cobblestone_wall[east=tall,north=none,south=low,up=false,waterlogged=true,west=none]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cobblestone_wall",
+                "minecraft:cobblestone_wall"
+            ),
+            "minecraft:cobblestone_wall"
+        );
+    }
+
+    #[test]
+    fn a_mossy_wall_pair_converts_both_ways() {
+        // The next wall in IReinforcedBlock's two maps: its jar blockstate and
+        // leaf meshes exist and parent to the already-carried wall template chain.
+        assert_eq!(
+            converted_block("minecraft:mossy_cobblestone_wall", true),
+            Some("securitycraft:reinforced_mossy_cobblestone_wall")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_mossy_cobblestone_wall", false),
+            Some("minecraft:mossy_cobblestone_wall")
+        );
+    }
+
+    #[test]
+    fn converting_a_mossy_wall_copies_all_six_properties() {
+        // 26.3's mossy cobblestone wall declares the same six properties (324
+        // states) as the plain cobblestone wall: the three-valued sides
+        // east/north/south/west (low/none/tall), plus `up` and `waterlogged`.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]",
+                "securitycraft:reinforced_mossy_cobblestone_wall"
+            ),
+            "securitycraft:reinforced_mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+        );
+        assert_eq!(
+            converted_state(
+                "minecraft:mossy_cobblestone_wall[east=none,north=tall,south=low,up=false,waterlogged=true,west=none]",
+                "securitycraft:reinforced_mossy_cobblestone_wall"
+            ),
+            "securitycraft:reinforced_mossy_cobblestone_wall[east=none,north=tall,south=low,up=false,waterlogged=true,west=none]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mossy_cobblestone_wall",
+                "minecraft:mossy_cobblestone_wall"
+            ),
+            "minecraft:mossy_cobblestone_wall"
         );
     }
 }

@@ -3317,3 +3317,1421 @@ stamped, and cameras, mines and lasers stay behind it.
 reinforced block in the input slot, convert a vanilla property-bearing block and assert the block id
 **and** that the property values (`facing`, `half`, `shape`) were copied, while the input count fell
 by one; `SELFTEST=reinforcer-menu` inverts the copied-property assertion and ends `EXIT:1`.
+
+## Slice 16 — the block reinforcer menu and the property-bearing stair pair (2026-11-24, SDK `0a875da`) — 0.2.16
+
+**Slice and gap line.** The verbatim `## Next slice` above: *"the reinforcer's inventory/menu path and
+the wider reinforced family … a carried `BlockReinforcerMenu` screen whose input slot consumes a
+reinforced block and whose result slot is the converted block, extended to a property-bearing pair
+… `reinforced_oak_stairs` → `minecraft:oak_stairs`, where facing/half/shape must be copied by
+`IReinforcedBlock.convertTo*`."* Class **content**, tier **deep** in the ledger; the delivered shape
+is the port's existing **logic + machines** half (one carried block/item pair, a two-slot menu, a
+pure property-copy rule) — no new block entity type, renderer or hook kind. The keypad chest stays
+`blocked(register_block_entity_renderers)` (slice 10, not retried); cameras, mines and lasers stay
+behind it.
+
+**Inventory gate first (the brief's stop condition).** Evidence:
+[`reinforcer-menu-inventory.log`](../../_shared/evidence/securitycraft/reinforcer-menu-inventory.log).
+All 65 stair blockstates/models in the jar were scanned: **zero** `builtin/entity`. The chosen chain
+`reinforced_oak_stairs{,_inner,_outer}` parents to the static `reinforced_stairs` /
+`reinforced_inner_stairs` / `reinforced_outer_stairs` meshes (parents `block/block` and the already
+carried `reinforced_block`), with vanilla `oak_planks` textures. The jar blockstate declares exactly
+`facing`, `half` and `shape` (32 variants), matching the 26.3 `minecraft:oak_stairs` blockstate and
+its three models. No renderer, no missing template → **no `blocked` symbol**; the slice proceeded.
+
+**Exact rules read from the artefact (behaviour only, clean-room rewrite).** Read from the pinned
+upstream clone `Geforce132/SecurityCraft@c4d35b0c`: `inventory/BlockReinforcerMenu.java` — a
+two-slot `SimpleContainer` (input 0, read-only result 1) in front of 36 player slots; the **lvl1**
+input accepts blocks in `VANILLA_TO_SECURITYCRAFT` and the result is the reinforced counterpart with
+count `min(input count, max damage − damage)` for a damageable tool (or the whole count otherwise);
+`ReinforcerResultSlot.onTake` shrinks the input by the count taken; `api/IReinforcedBlock.java` —
+`convertToVanilla` / `convertToReinforced` start from the target's default state and copy each
+source property the target also has; `items/UniversalBlockReinforcerItem.java` —
+`convertStateWhileRetainingData` saves the block entity, sets the converted state and loads the
+data back. The clone is read-only and was not shipped.
+
+**Red proof (TDD, before the rules existed).** `src/runtime.rs` gained `converted_state`,
+`menu_result_count` and `menu_take` as stubs (returning the default state / uncapped count /
+unchanged input), the stairs pair was left out of `converted_block`, and four tests were added first.
+Forwarded `cargo test --offline`
+([`reinforcer-menu-red.log`](../../_shared/evidence/securitycraft/reinforcer-menu-red.log)):
+
+```
+---- runtime::tests::a_property_bearing_pair_converts_both_ways stdout ----
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_oak_stairs")
+---- runtime::tests::converting_copies_the_shared_blockstate_properties stdout ----
+assertion `left == right` failed
+  left: "minecraft:oak_stairs"
+ right: "minecraft:oak_stairs[facing=east,half=top,shape=inner_left]"
+---- runtime::tests::taking_the_result_consumes_the_input stdout ----
+assertion `left == right` failed
+  left: 5
+ right: 3
+---- runtime::tests::the_menu_result_is_capped_by_the_tools_remaining_durability stdout ----
+assertion `left == right` failed: a damageable tool is capped at its remaining uses
+  left: 5
+ right: 3
+test result: FAILED. 71 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+The pair was added to the map, `converted_state` copies only `facing`/`half`/`shape` from the source
+state's serialised form in canonical order, `menu_result_count` caps by remaining durability and
+`menu_take` saturating-subtracts — **75 tests pass**.
+
+### What the slice implements
+
+- **Carried pair**: `securitycraft:reinforced_oak_stairs` → `minecraft:oak_stairs` with the jar's
+  32-state blockstate, three static block meshes, item model, loot table, lang, creative tab and
+  pickaxe tag; hardness 2.0 (vanilla oak stairs, inherited by upstream's `ofFullCopy`), 3.6e6
+  resistance, `requires_tool`, iron-block sounds (the port's reinforced-family convention).
+- **Pure rules** (`runtime::converted_state`, `menu_result_count`, `menu_take`): property copy and
+  the menu's slot counts/cost, each with a red-first unit test.
+- **Menu**: `ItemPart::use_item` on the lvl1 reinforcer opens a one-row `open_menu` titled
+  "Block Reinforcer"; `Hooks::menu_clicked` keeps the two-slot invariant (result mirrors the input's
+  converted counterpart; taking the result shrinks the input via `menu_set_items`). The headless
+  harness cannot click a mod-opened menu (`ctl menu` reports the inventory for it), so
+  `/securitycraft rput|rtake|rmenu` stand in for the input click, the result take and the parsed
+  readout, sharing the same `reinforcer_items` rule as the real hook — harness additions, not
+  gameplay (precedent: `/securitycraft info`).
+- **Property copy in world**: `on_conversion_use` now reads the clicked state with
+  `level.block_state` / `host.block_state_string`, builds the target `/setblock` name with the
+  shared properties and sets that state (upstream's `convertTo*`, which the three property-less
+  cube pairs did not need).
+
+### Verification (0.2.16, SDK `0a875da`, 2026-11-24)
+
+Every Rust step ran through **forwarded** `build-slot.sh` leases on `AdLf-PC`
+(`CARGO_INCREMENTAL=0`, **no `BUILD_LOCAL=1`**); the launcher build and game legs stayed local
+(the e2e is `--offscreen`). Evidence under `../_shared/evidence/securitycraft/` and
+`../_shared/evidence/securitycraft-e2e/`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| Inventory gate | `reinforcer-menu-inventory.log` | 0 `builtin/entity` in 65 stair models; 26.3 template and `facing`/`half`/`shape` confirmed |
+| Red | `reinforcer-menu-red.log` | **71 passed / 4 failed**, both menu rules + property copy + pair map |
+| Tests | `sdk-test.log` (regenerated on the final 0.2.16 tree), `reinforcer-menu-final-test.log` | **75 passed**, 0 failed |
+| Format + lints | `reinforcer-menu-glue4-lint.log` | `cargo fmt --check` clean, clippy exit 0, **0 warnings** |
+| Two builds + `cmp` | `reinforcer-menu-build.log` | **byte-identical**; `rm -f Cargo.lock` before each |
+| Delivered | `securitycraft.hmod` | **136,765 B**, SHA-256 `3d0c8726a08ef08128c903a6431e1e6c725345f5fd1cbb41f434911357439b31`, **171 entries**, no `Cargo.lock`, version 0.2.16 |
+| Registry check | `reinforcer-menu-check-fits.log` | `securitycraft 0.2.16 (native-mod, format native-1/0a875da…/e59da90…, for 26.3)`, same SHA, EXIT 0 |
+| `fits --build 0a875da…` | `reinforcer-menu-check-fits.log` | `0a875da  made for`, EXIT 0 |
+| `fits --build 0b14f8a…` | `reinforcer-menu-check-fits.log` | `0b14f8a  fits`, EXIT 0, same SHA |
+| Gate | `reinforcer-menu-verify-sdk-package.log` | **1/1**, `package matches the tree`, SDK-only deps (R9), no lock, **75 tests** |
+| Launcher build | `reinforcer-menu-launcher-build.log` | stale `native-0a875da-c1336d0214e2` moved aside, `Compiling securitycraft (1 of 1)`, `native-0a875da-0aab17c0b9e3 built` |
+| In-game PASS | `securitycraft-e2e/e2e-reinforcer-menu.log` | **PASS + `EXIT:0`**, all 25 phases incl. phase 25 |
+| Control (unmodified Nightly) | `e2e-control.log` | **`EXIT:1`** at phase 1, ids unknown |
+| Ids-unknown control (`CONTROL=1`) | `e2e-ids-unknown.log` | PASS + `EXIT:0`, ids unknown |
+| SELFTEST (`reinforcer-menu`) | `e2e-selftest-reinforcer-menu.log` | **`EXIT:1`**, "expected the properties NOT to be copied (securitycraft:reinforced_oak_stairs[facing=east,half=top,shape=inner_left,waterlogged=false])" |
+| Log checker | `reinforcer-menu-e2e-run4.log` | `logs=46 ok=46`, exit 0 |
+| Recipe types | `slice16-check-recipe-types.log` | `securitycraft: ok`, exit 0 |
+
+Phase 25 in the PASS leg (`e2e-reinforcer-menu.log`):
+
+```
+menu title: Block Reinforcer
+rmenu after the input: securitycraft reinforcer window=2 input=minecraft:oak_stairsx1 result=securitycraft:reinforced_oak_stairsx1
+rmenu after taking: securitycraft reinforcer window=2 input=empty result=empty
+vanilla stairs before: minecraft:oak_stairs / minecraft:oak_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]
+reinforcer on the vanilla stairs: {"block":{"block":"securitycraft:reinforced_oak_stairs",...,"state":"securitycraft:reinforced_oak_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]"}}
+stairs after the reinforcer: securitycraft:reinforced_oak_stairs / securitycraft:reinforced_oak_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]
+PASS-reinforcer-menu: the lvl1 reinforcer's menu consumed one vanilla oak stairs from its input, showed one securitycraft:reinforced_oak_stairs in its result, and emptied the input when the result was taken; a placed vanilla oak_stairs[facing=east,half=top,shape=inner_left] converted to securitycraft:reinforced_oak_stairs with facing=east, half=top and shape=inner_left copied
+EXIT:0
+```
+
+Every assertion is a parsed `rmenu` chat reply or a parsed `ctl block` value; `ctl messages 8`
+stays at 8. `SELFTEST=reinforcer-menu` inverts the copied-property assertion and fails exactly
+there, so it is not vacuous. Pre-existing phase-10 (creative invulnerability) and phase-17/21
+placement flakes stopped two legs before their own assertions; the identical legs were retried
+unchanged and the flake logs are kept (`e2e-reinforcer-menu-flake10.log`,
+`e2e-reinforcer-menu-flake21.log`, `reinforcer-menu-e2e-run{,2,3}.log`) — none is called green.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `BlockReinforcerMenu` (lvl1 `use_item` opens it; input/result slots; take consumes input) | **tested** — phase 25: `rmenu` input/result ids and counts, input empty after take |
+| `reinforced_oak_stairs` block/item → `minecraft:oak_stairs` conversion | **tested** — phase 25: parsed `ctl block` before/after |
+| `facing`/`half`/`shape` copied by `convertTo*` | **tested** — phase 25: non-default values survive the swap; inverted by `SELFTEST=reinforcer-menu` |
+| `menu_result_count` durability cap and `menu_take` saturation | **unit test** — `the_menu_result_is_capped_by_the_tools_remaining_durability`, `taking_the_result_consumes_the_input` |
+| the wider reinforced family (all 65 stair variants, slabs, walls, fences) | **not ported** — this slice carries one representative property-bearing pair; the three cube pairs remain in 0.2.15 |
+| lvl1 menu item actually clicked by `ctl click-slot` | **blocked(menu handle at SDK 0a875da)** — `ctl menu` reports the inventory for a mod-opened `open_menu`; the harness commands drive the same server rule (deviation below) |
+| keypad chest | **`blocked(register_block_entity_renderers)`** — slice 10, unchanged |
+| cameras / mines / lasers | **not ported** — remaining gap list |
+
+### Deviations recorded by this slice
+
+1. **The lvl1 menu's input is a vanilla block, not a reinforced one.** Upstream's
+   `ReinforcerInputSlot.mayPlace` accepts `VANILLA_TO_SECURITYCRAFT` blocks for the lvl1 tool; the
+   brief's "reinforced block in the input slot" describes the unreinforcing direction. The artefact
+   wins: the in-game leg feeds one `minecraft:oak_stairs` and the result is one
+   `securitycraft:reinforced_oak_stairs`, with the input consumed on take.
+2. **The menu's two slots are the first two of a one-row `open_menu` chest** (9 storage slots plus
+   the player's inventory), not upstream's bespoke 38-slot `AbstractContainerMenu`. The two used
+   slots, their ids/counts and the take rule are faithful; the other seven are empty.
+3. **The harness drives the menu through `/securitycraft rput|rtake|rmenu`.** `ctl menu` cannot see
+   a mod-opened `open_menu` (it reports the inventory) and `host.menu(uuid, window)` does not
+   resolve it, so the real click path cannot be scripted here. The three commands call the same
+   `reinforcer_items` helper as `Hooks::menu_clicked`; the mirrored two-slot state is what the
+   parsed readout reports. The game's client screen does not visibly update from `menu_set_items`
+   in this harness — recorded as an SDK gap, not hidden.
+4. **The reinforced stair's sound is `minecraft:iron_block`** (the port's reinforced-family
+   convention), not the vanilla oak-planks sound upstream inherits from `ofFullCopy`.
+5. **`waterlogged` is not copied.** The 26.3 state serialises it, but `CONVERTED_PROPERTIES` is
+   exactly the `facing`/`half`/`shape` set declared by the artefact's 1.21.1 stair; only those are
+   carried.
+
+### Changelog for the resubmission (0.2.16)
+
+> Supersedes #1805→0.2.15 (the staged PR). Carries the jar's block-reinforcer menu path and a
+> property-bearing reinforced pair (`reinforced_oak_stairs` → `minecraft:oak_stairs`): the lvl1
+> reinforcer opens a two-slot menu whose input is consumed and whose result is the converted block,
+> and in-world conversion now copies `facing`/`half`/`shape` from the source state as
+> `IReinforcedBlock.convertTo*` does. New pure rules and their inverted in-game leg prove it. The
+> keypad, the five modules, the passcode containers, the trapdoor and the keypad door, the salted
+> SHA-256, the SDK-only dependency set and the save format are unchanged.
+
+Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port,rust-review
+
+## Next slice
+
+**Family:** the **wider reinforced family** — the next line of the gap list after the representative
+pair proved here (*"the whole reinforced-block family"* minus the three cube pairs and the oak
+stairs). It fits tier **deep** in the same logic+machines shape: extend the carried conversion tables
+and content to another property-bearing shape (e.g. `reinforced_oak_slab` → `minecraft:oak_slab`,
+`type`/`waterlogged`) or a rotated block (`reinforced_oak_log` → `minecraft:oak_log`, `axis`), with
+the same `convertTo*` property copy and an in-game `ctl block` assertion on the copied values.
+Before dispatch, inventory the chosen pair's models for `builtin/entity` and confirm the 26.3
+template and property names; the keypad chest stays `blocked(register_block_entity_renderers)` until
+a renderer surface is stamped, and cameras, mines and lasers stay behind it.
+
+**In-game assertion that would prove it:** place a vanilla slab/log with a non-default property,
+convert it with the carried reinforcer and assert the converted block id **and** the copied property
+value; `SELFTEST=<family>` inverts the copied-property assertion and ends `EXIT:1`.
+
+## Slice 17 — the wider reinforced family: the oak log pair (2026-11-24, SDK `0a875da`) — 0.2.17
+
+**Slice and gap line.** The `## Next slice` above: *"the wider reinforced family — … extend the carried
+conversion tables and content to another property-bearing shape (e.g. `reinforced_oak_slab` →
+`minecraft:oak_slab`, `type`/`waterlogged`) or a rotated block (`reinforced_oak_log` →
+`minecraft:oak_log`, `axis`), with the same `convertTo*` property copy and an in-game `ctl block`
+assertion on the copied values."* Class **content**, tier **deep** in the ledger; the delivered
+shape is the port's existing **logic + machines** half (one carried block/item pair, a static mesh,
+a pure property-copy rule) — no new block entity type, renderer or hook kind. The two-slot
+ reinforcer menu and the one-shot tool rule from 0.2.16 are **unchanged**; the keypad chest stays
+`blocked(register_block_entity_renderers)` (slice 10, not retried); cameras, mines and lasers stay
+behind this slice.
+
+**Why the log pair, not the slab.** Both ids exist in the jar, but the artefact and the 26.3 schema
+agree exactly only for the log: the jar's `blockstates/reinforced_oak_log.json` declares `axis=x|y|z`
+and 26.3 `model-states.json` gives `minecraft:oak_log` exactly the same one property (3 states). The
+slab's 26.3 schema adds `waterlogged` while the jar's blockstate declares only `type`, which would
+force a judgement call inconsistent with 0.2.16's recorded deviation 5 ("`waterlogged` is not
+copied"). The log's model chain is static meshes parenting to the already carried `reinforced_block`.
+
+**Inventory gate first (the brief's stop condition).** Evidence:
+[`wider-reinforced-inventory.log`](../../_shared/evidence/securitycraft/wider-reinforced-inventory.log).
+Scanned 298 slab/log model+blockstate JSON entries in the jar: **zero** `builtin/entity`. The chosen
+chain (`reinforced_oak_log`, `_horizontal`, `reinforced_cube_column`, `_horizontal`,
+`reinforced_block`, the item model) is byte-for-byte from the jar and needs no renderer; the two
+vanilla textures it names (`oak_log`, `oak_log_top`) are in the prepared 26.3 root. No renderer and
+no missing template → **no `blocked` symbol**; the slice proceeded.
+
+**Exact rule read from the artefact (behaviour only, clean-room rewrite).** The jar's blockstate
+and `IReinforcedBlock.convertTo*`: start from the target's default state (`axis=y`) and copy each
+source property the target also declares (`axis`). Upstream's `SCContent.reinforcedCopy` inherits
+hardness (`oak_log` 2.0) via `ofFullCopy`; the port keeps the reinforced-family sound convention.
+
+**Red proof (TDD, before the rules existed).** `converted_block` still had four pairs and
+`converted_state` still copied only the stairs' three properties when the two tests were added.
+Forwarded `cargo test --offline`
+([`wider-reinforced-red.log`](../../_shared/evidence/securitycraft/wider-reinforced-red.log)):
+
+```
+---- runtime::tests::a_log_pair_converts_both_ways stdout ----
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_oak_log")
+
+---- runtime::tests::converting_a_log_copies_the_axis stdout ----
+assertion `left == right` failed
+  left: "securitycraft:reinforced_oak_log"
+ right: "securitycraft:reinforced_oak_log[axis=x]"
+
+test result: FAILED. 75 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`converted_block` then gained the inverse pair, and `converted_properties(target)` selects the
+stairs' `facing`/`half`/`shape` set or the log's `axis` set; `converted_state` copies the selected
+set in canonical order. **77 tests pass.** The menu's `menu_result_count`/`menu_take` and the
+tool's `may_convert` are untouched.
+
+### What the slice implements
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`, `converted_state`): the fifth
+  pair in both directions and a per-target property set. A target outside the table copies nothing,
+  as upstream's `hasProperty` filter does.
+- **Carried content**: `securitycraft:reinforced_oak_log` → `minecraft:oak_log` with the jar's
+  three-state blockstate, two static block meshes, the `reinforced_cube_column*` parents, the item
+  model, loot table, lang, creative-tab and pickaxe-tag entries; hardness 2.0, 3.6e6 resistance,
+  `requires_tool`, iron-block sounds (the family convention). No new texture: the jar models use the
+  vanilla `oak_log`/`oak_log_top` textures.
+- **Glue**: one more `ItemPart` binding for the new block item (the placer becomes its owner); the
+  existing `use_on` hook reads the clicked state and builds the `/setblock` name with the copied
+  `axis`, so a rotated vanilla log keeps its orientation across the swap.
+- **In-game leg**: phase 26 places `minecraft:oak_log[axis=x]`, converts it with the lvl1 reinforcer
+  and reads the block id **and** state back with parsed `ctl block`; `SELFTEST=oak-log` inverts the
+  copied-property assertion. No new harness command: the existing `rinfo`/`rput`/`rtake`/`rmenu`
+  controls and `ctl messages 8` are unchanged.
+
+### Verification (0.2.17, SDK `0a875da`, 2026-11-24)
+
+Every Rust step ran through **forwarded** `build-slot.sh` leases on `AdLf-PC`
+(`build-slot: forwarding … to the remote runner`, relative `--port ports/securitycraft`,
+`CARGO_INCREMENTAL=0`, **no `BUILD_LOCAL=1`**); the launcher build and game legs stayed local (the
+e2e is `--offscreen`). Evidence under `../_shared/evidence/securitycraft/` and
+`../_shared/evidence/securitycraft-e2e/`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| Inventory gate | `wider-reinforced-inventory.log` | 0 `builtin/entity` in 298 slab/log models; jar `axis` = 26.3 schema; no renderer |
+| Red | `wider-reinforced-red.log` | **75 passed / 2 failed**, pair map + axis copy |
+| Tests | `sdk-test.log` (regenerated on the final 0.2.17 tree), `wider-reinforced-test.log` | **77 passed**, 0 failed |
+| Format + lints | `wider-reinforced-lint.log` | `cargo fmt --check` clean, clippy exit 0, **0 warnings** |
+| Two builds + `cmp` | `wider-reinforced-build.log` | **byte-identical**; `rm -f Cargo.lock` before each |
+| Delivered | `securitycraft.hmod` | **140,262 B**, SHA-256 `45192a86be374d892b2a52159013b8d028e031e8bc4bfa5bd7c9c5f8549389d5`, **180 entries**, no `Cargo.lock`, version 0.2.17 |
+| Registry check | `wider-reinforced-check-fits.log` | `securitycraft 0.2.17 (native-mod, format native-1/0a875da…/e59da90…, for 26.3)`, same SHA, EXIT 0 |
+| `fits --build 0a875da91dbb0fdcb7ba8c42c11341aa229af51a` | `wider-reinforced-check-fits.log` | `0a875da  made for`, EXIT 0 |
+| `fits --build 0b14f8acfd97fa2c750e42795249dcc981178ca4` | `wider-reinforced-check-fits.log` | `0b14f8a  fits`, EXIT 0, same SHA |
+| Gate | `wider-reinforced-verify-sdk-package.log` | **1/1**, `package matches the tree`, SDK-only deps (R9), no lock, **77 tests** |
+| Launcher build | `wider-reinforced-launcher-build.log` | `Compiling securitycraft (1 of 1)`, `native-0a875da-75bb034ddd60 built` |
+| In-game PASS | `securitycraft-e2e/e2e-oak-log.log` | **PASS + `EXIT:0`**, all 26 phases incl. phase 26 |
+| Control (unmodified Nightly) | `e2e-control.log` | **`EXIT:1`** at phase 1, ids unknown |
+| SELFTEST (oak-log) | `e2e-selftest-oak-log.log` | **`EXIT:1`**, "expected the axis NOT to be copied (`securitycraft:reinforced_oak_log[axis=x]`)" |
+| Prior SELFTESTs | `e2e-selftest*.log` | unchanged green in the same PASS build |
+| Log checker | `wider-reinforced-e2e-run11.log` | `logs=58 ok=58`, exit 0 |
+| Recipe types | `slice16-check-recipe-types.log` | `securitycraft: ok`, exit 0 |
+
+Phase 26 in the PASS leg (`e2e-oak-log.log`):
+
+```
+== phase 26: the wider reinforced family copies axis for the oak log pair ==
+vanilla log before: minecraft:oak_log / minecraft:oak_log[axis=x]
+reinforcer on the vanilla log: {"block":{"block":"securitycraft:reinforced_oak_log",...,"state":"securitycraft:reinforced_oak_log[axis=x]"},"block_before":"minecraft:oak_log[axis=x]","changed":true,...,"ok":true,...}
+log after the reinforcer: securitycraft:reinforced_oak_log / securitycraft:reinforced_oak_log[axis=x]
+PASS-oak-log: a placed vanilla oak_log[axis=x] converted to securitycraft:reinforced_oak_log with axis=x copied (both read from parsed ctl block), while the reinforced oak stairs and the three cube pairs from the earlier phases stayed green
+EXIT:0
+```
+
+`SELFTEST=oak-log` inverts the copied-property assertion and fails exactly there on the delivered
+build, so the proof is not vacuous. **Harness defect found and fixed this slice:** phase 25's
+mod-opened `BlockReinforcerMenu` was still the open container when phase 26 clicked, so
+`ctl interact` refused the click ("the container screen is open"); an explicit `ctl close` before
+the phase-26 click fixed it (`tools/e2e.sh` is **not packed**, so the delivered bytes are unchanged).
+Pre-existing placement flakes at phases 17/21/24 stopped several legs before their own assertions;
+the identical legs were retried unchanged and every failed log is kept
+(`e2e-oak-log-flake*.log`, `e2e-oak-log-flake-attempt*.log`, `e2e-selftest-oak-log-flake1.log`) —
+none is called green. `ctl messages` stays at **8**.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_oak_log` block/item → `minecraft:oak_log` conversion | **tested** — phase 26: parsed `ctl block` id before/after; inverted by `SELFTEST=oak-log` |
+| `axis` copied by `convertTo*` (non-default `axis=x`) | **tested** — phase 26: the copied value is read back from the reinforced state |
+| reverse conversion (reinforced → vanilla log) | **unit test** `converting_a_log_copies_the_axis` (the vanilla→reinforced direction is the in-game witness) |
+| default-axis source leaves the target at its default | **unit test** `converting_a_log_copies_the_axis` |
+| two-slot reinforcer menu and one-shot tool rule (0.2.16) | **tested** — phase 25 stays green in the same leg |
+| `reinforced_oak_slab` (`type`/`waterlogged`) and the other 60+ reinforced pairs | **not ported** — the log was chosen because jar and 26.3 agree exactly on `axis`; slab needs a `waterlogged` ruling |
+| keypad chest | **`blocked(register_block_entity_renderers)`** — slice 10, unchanged |
+| cameras / mines / lasers | **not ported** — remaining gap list |
+
+### Deviations recorded by this slice
+
+1. **The log keeps the reinforced-family sound (`minecraft:iron_block`), not the vanilla wood
+   sound** upstream inherits from `ofFullCopy` — the same convention as the cube and stair pairs.
+2. **No 26.3 item definition was carried from the jar** (1.21.1 has none); the port adds one pointing
+   at the jar's item model, as for the other reinforced blocks.
+3. **The state rides the position-keyed stash**, as in 0.2.15/0.2.16: the simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by the stash, which is
+   not saved to disk.
+4. **Only `axis` is copied for the log pair.** Upstream copies every property the target declares;
+   the artefact and 26.3 each declare exactly `axis`, so nothing is dropped here.
+
+### Changelog for the resubmission (0.2.17)
+
+> Supersedes #1805→0.2.16 (the staged PR). Carries the jar's `reinforced_oak_log` →
+> `minecraft:oak_log` pair: a static-mesh block/item with the jar's three-state `axis` blockstate,
+> and a per-target property-copy rule so a rotated vanilla log keeps `axis=x` when reinforced. The
+> two-slot reinforcer menu, the one-shot tool rule, the keypad, the five modules, the passcode
+> containers, the salted SHA-256, the SDK-only dependency set and the save format are unchanged.
+
+Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port,rust-review
+
+## Next slice
+
+**Family:** the **passcode slab pair** (`reinforced_oak_slab` → `minecraft:oak_slab`, `type` and
+`waterlogged`) — the remaining property-bearing pair from this slice's coverage row. It fits tier
+**deep** in the same logic+machines shape: a fifth conversion pair, its three jar meshes
+(`reinforced_oak_slab`, `_top`, `reinforced_oak_planks` for `type=double`) and two parents
+(`reinforced_slab`, `reinforced_slab_top`), and a judgement on `waterlogged` — upstream's 1.21.1
+slab declares it, but the jar's blockstate only varies on `type`. Before dispatch, inventory the
+chosen meshes for `builtin/entity` (the earlier 298-file slab/log scan found none) and confirm the
+26.3 `type`/`waterlogged` schema; if the artefact cannot settle `waterlogged`, stop and report the
+gap instead of inventing a copy rule. The keypad chest stays
+`blocked(register_block_entity_renderers)`; cameras, mines and lasers stay behind it.
+
+**In-game assertion that would prove it:** place `minecraft:oak_slab[type=top,waterlogged=true]`,
+convert it with the carried reinforcer and assert the block id and both copied values with parsed
+`ctl block`; `SELFTEST=oak-slab` inverts the copied-property assertion and ends `EXIT:1`. The phase-25
+menu must be closed before the click (this slice's harness fix).
+
+## Slice 18 — the passcode slab pair and the waterlogged ruling (2026-11-24, SDK `0a875da`) — 0.2.18
+
+**Slice and gap line.** The verbatim `## Next slice` above: *"the passcode slab pair
+(`reinforced_oak_slab` → `minecraft:oak_slab`, `type` and `waterlogged`) — the remaining
+property-bearing pair from this slice's coverage row"*. Class **content**, tier **deep** in the
+ledger; the delivered shape stays the port's existing **logic + machines** half (one carried
+block/item pair, static jar meshes, one pure property-copy rule) — no new block entity, renderer
+or hook kind, no re-tiering. The two-slot reinforcer menu and the one-shot tool rule from 0.2.16
+are unchanged; the keypad chest stays `blocked(register_block_entity_renderers)` (slice 10, not
+retried); cameras, mines and lasers stay behind it.
+
+**The `waterlogged` ruling — as read, not invented.** Three pieces of artefact / 26.3 evidence
+settle it, so the slice does **not** stop at `blocked(<gap>)`:
+
+1. The jar's `assets/securitycraft/blockstates/reinforced_oak_slab.json` has exactly three
+   variants, keyed only on `type=bottom|double|top`, naming `securitycraft:block/reinforced_oak_slab`,
+   `reinforced_oak_slab_top` and `reinforced_oak_planks` (the `type=double` cube). A blockstate
+   predicate may omit a property and wildcard it, so this alone does not prove absence.
+2. The jar's `net/geforcemods/securitycraft/blocks/reinforced/ReinforcedSlabBlock.class` constant
+   pool names **`WATERLOGGED`**, `SimpleWaterloggedBlock`, `SLAB_TYPE` and `SlabType`: the reinforced
+   slab block class declares both `TYPE` and `WATERLOGGED`. This is a string-constant reading of the
+   artefact's own class file, not a decompilation of its logic.
+3. The 26.3 prepared `model-states.json` gives `minecraft:oak_slab` the schema `type`
+   (bottom/double/top) × `waterlogged` (false/true), six states.
+
+Upstream's `IReinforcedBlock.convertTo*` copies every source property the target also declares;
+both blocks declare both, so **both `type` and `waterlogged` are copied**. Ruling: carry `type` and
+`waterlogged` for this pair. This is an explicit, per-pair decision that differs from 0.2.16's
+stair-specific simplification (*"`waterlogged` is not copied"*): for the slab the artefact class
+itself declares the property, so copying it is faithful rather than invented. Evidence:
+[`oak-slab-waterlogged-ruling.log`](../../_shared/evidence/securitycraft/oak-slab-waterlogged-ruling.log).
+
+**Inventory gate first.** The six carried JSON files (blockstate, the `_slab`/`_slab_top`/`_planks`
+meshes, the `reinforced_slab`/`reinforced_slab_top` parents; `reinforced_cube_all` was already
+carried) are byte-for-byte from the jar, contain zero `builtin/entity`, and resolve against the
+prepared 26.3 root (the parents' `block/block` is a built-in parent already used by this port). No
+renderer and no missing template → no `blocked` symbol; the slice proceeded. Evidence:
+[`oak-slab-inventory.log`](../../_shared/evidence/securitycraft/oak-slab-inventory.log).
+
+**Red proof (TDD, before the rules existed).** Two tests were added to `src/runtime.rs` with
+`converted_block`'s table still at five pairs and `converted_properties` still without the slab.
+Forwarded `cargo test --offline`
+([`oak-slab-red.log`](../../_shared/evidence/securitycraft/oak-slab-red.log)):
+
+```
+---- runtime::tests::a_slab_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_slab_pair_converts_both_ways' panicked at src/runtime.rs:1853:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_oak_slab")
+
+---- runtime::tests::converting_a_slab_copies_type_and_waterlogged stdout ----
+thread 'runtime::tests::converting_a_slab_copies_type_and_waterlogged' panicked at src/runtime.rs:1869:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_oak_slab"
+ right: "securitycraft:reinforced_oak_slab[type=top,waterlogged=true]"
+
+test result: FAILED. 77 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`converted_block`'s `PAIRS` then gained the sixth pair, `SLAB_PROPERTIES = ["type", "waterlogged"]`
+was added, and `converted_properties` selects it for both slab ids. **79 tests pass.**
+
+### What the slice implements
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`, `converted_state`): the sixth
+  conversion pair in both directions and a per-target property set that copies `type` and
+  `waterlogged` for the slab. A target outside the table copies nothing (upstream's `hasProperty`
+  filter).
+- **Carried content**: `securitycraft:reinforced_oak_slab` → `minecraft:oak_slab` with the jar's
+  three-state blockstate, three static meshes and two parents, the 26.3 item definition/model,
+  loot table, lang, creative-tab and pickaxe-tag entries; hardness 2.0, 3.6e6 resistance,
+  `requires_tool`, iron-block sounds (the family convention). No new texture: the jar meshes use
+  the vanilla `oak_planks` texture.
+- **Glue**: one more `ItemPart` binding for the new block item (the placer becomes its owner);
+  the existing `use_on` hook reads the clicked state and builds the `/setblock` name with the
+  copied `type`/`waterlogged`, so a water-filled top slab keeps both across the swap.
+- **In-game leg**: phase 27 places `minecraft:oak_slab[type=top,waterlogged=true]`, converts it with
+  the lvl1 reinforcer and reads the block id and both values from parsed `ctl block`;
+  `SELFTEST=oak-slab` inverts the `waterlogged` copy. The menu from phases 25/26 is closed before
+  the phase-27 click (the 0.2.17 harness defect). `tools/e2e.sh` is not packed, so the delivered
+  bytes are unchanged by the harness edit.
+
+### Verification so far (0.2.18, SDK `0a875da`, 2026-11-24)
+
+Every Rust step ran through **forwarded** `build-slot.sh` leases on `AdLf-PC`
+(`build-slot: forwarding … to the remote runner`, relative `--port ports/securitycraft`,
+`CARGO_INCREMENTAL=0`, **no `BUILD_LOCAL=1`**). Evidence under
+[`../_shared/evidence/securitycraft/`](../../_shared/evidence/securitycraft/).
+
+| Check | Evidence | Result |
+|---|---|---|
+| Inventory gate | `oak-slab-inventory.log` | 6 jar files, 0 `builtin/entity`, parents resolve, no renderer |
+| `waterlogged` ruling | `oak-slab-waterlogged-ruling.log` | jar class declares `WATERLOGGED`; 26.3 `type`×`waterlogged`, 6 states → copy both |
+| Red | `oak-slab-red.log` | **77 passed / 2 failed**, pair map + both-property copy |
+| Tests | `oak-slab-test.log`, `sdk-test.log` (regenerated on the final 0.2.18 tree) | **79 passed**, 0 failed |
+| Format + lints | `oak-slab-lint.log` | `cargo fmt --check` clean, clippy exit 0, **0 warnings** |
+| Two builds + `cmp` | `oak-slab-build.log` | **byte-identical**, `rm -f Cargo.lock` before each |
+| Delivered | `securitycraft.hmod` | **143,709 B**, SHA-256 `22b26d372f40db1cd9127e8f46f2880f1755b76eec10268e5a94d60d3c56d1c9`, **189 entries**, no `Cargo.lock`, version 0.2.18 |
+| Registry check | `oak-slab-check-fits.log` | `securitycraft 0.2.18 (native-mod, format native-1/0a875da…/e59da90…, for 26.3)`, same SHA, EXIT 0 |
+| `fits --build 0a875da91dbb0fdcb7ba8c42c11341aa229af51a` | `oak-slab-check-fits.log` | `0a875da  made for`, EXIT 0 |
+| `fits --build 0b14f8acfd97fa2c750e42795249dcc981178ca4` | `oak-slab-check-fits.log` | `0b14f8a  fits`, EXIT 0, same SHA |
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_oak_slab` block/item → `minecraft:oak_slab` conversion | **tested** — phase 27 (in-game, below), inverted by `SELFTEST=oak-slab` |
+| `type` and `waterlogged` copied by `convertTo*` (non-default `type=top`, `waterlogged=true`) | **tested** — phase 27: both values read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla slab) | **unit test** `converting_a_slab_copies_type_and_waterlogged` |
+| the `waterlogged` ruling from the artefact's slab class | **unit test** + ruling evidence above |
+| the double-slab → 2-item loot function in the jar | **deviation** — the port carries the reinforced-family single-item loot table, as for the other cube/stair/log pairs; not a crash behaviour this slice asserts in game |
+| keypad chest | **`blocked(register_block_entity_renderers)`** — slice 10, unchanged |
+| cameras / mines / lasers | **not ported** — remaining gap list |
+
+### Deviations recorded by this slice
+
+1. **`waterlogged` is copied for the slab, unlike the stair.** The artefact's `ReinforcedSlabBlock`
+   declares `WATERLOGGED` and 26.3's oak slab declares it; 0.2.16's stair pair drops it because
+   that pair's carried `CONVERTED_PROPERTIES` is exactly the stair's `facing`/`half`/`shape` set.
+   Both are faithful to their own artefact properties; the distinction is now explicit.
+2. **The double-slab's `set_count` 2 function is not carried** — the port's reinforced-family loot
+   table drops one item for every reinforced block, as carried for the cube/stair/log pairs.
+3. **No 26.3 item definition was carried from the jar** (1.21.1 has none); the port adds one
+   pointing at the jar's item model, as for the other reinforced blocks.
+4. **The state rides the position-keyed stash**, as in 0.2.15/0.2.16/0.2.17: simple reinforced
+   blocks have no block entity, so upstream's save→set→load-back is approximated by the stash,
+   which is not saved to disk.
+
+Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+### In-game proof (0.2.18, launcher-built game)
+
+| Check | Evidence | Result |
+|---|---|---|
+| Launcher build | `oak-slab-launcher-build.log` | `Compiling securitycraft (1 of 1)`, `native-0a875da-f5eb1b0fc3b2 built` |
+| PASS leg | `securitycraft-e2e/e2e-oak-slab.log` | **PASS + `EXIT:0`**, all 27 phases incl. phase 27 |
+| Control (unmodified Nightly) | `securitycraft-e2e/e2e-control.log` | **`EXIT:1`** at phase 1, ids unknown (`the package is not loaded`) |
+| SELFTEST (oak-slab) | `securitycraft-e2e/e2e-selftest-oak-slab.log` | **`EXIT:1`** at phase 27, "expected waterlogged NOT to be copied" |
+| Prior SELFTESTs | `e2e-selftest*.log` | unchanged green in the same PASS build |
+| Strict log checker | `oak-slab-check-e2e-logs.log` | `logs=73 ok=73`, missing-exit 0, bad-exit 0, exit 0 |
+| Package gate | `oak-slab-verify-sdk-package.log` | **1/1**, `package matches the tree`, SDK-only deps (R9), no lock, 79 tests |
+| Recipe types | `oak-slab-check-recipe-types.log` | `securitycraft: ok`, exit 0 |
+
+Phase 27 in the PASS leg (`e2e-oak-slab.log`):
+
+```
+== phase 27: the passcode slab pair copies type and waterlogged ==
+vanilla slab before: minecraft:oak_slab / minecraft:oak_slab[type=top,waterlogged=true]
+reinforcer on the vanilla slab: {"block":{"block":"securitycraft:reinforced_oak_slab",...,"state":"securitycraft:reinforced_oak_slab[type=top,waterlogged=true]"},"block_before":"minecraft:oak_slab[type=top,waterlogged=true]","changed":true,...,"ok":true,...}
+slab after the reinforcer: securitycraft:reinforced_oak_slab / securitycraft:reinforced_oak_slab[type=top,waterlogged=true]
+PASS-oak-slab: a placed vanilla oak_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_oak_slab with type=top and waterlogged=true both copied (read from parsed ctl block), while the log pair, the stair pair and the three cube pairs from the earlier phases stayed green
+EXIT:0
+```
+
+`SELFTEST=oak-slab` inverts the `waterlogged` copy and fails exactly there on the delivered build,
+so the proof is not vacuous. **Harness fixes this slice** (`tools/e2e.sh` is not packed, so the
+delivered bytes are unchanged): (1) the phase-24 reinforced-cube placement and the phase-17 smart
+keypad placement now retry the **placement action** (not the assertion) up to three times, re-aiming
+at the exposed top face — under five concurrent headless game legs the box ran at load 24 and the
+feet-level vantage intermittently found no visible face; (2) the phase-27 slab is clicked with
+`ctl interact X Y Z` **without a fixed face**, because a half-height `type=top` slab occludes its
+`up`/`south` faces from the teleported vantage (the tool picks any visible face); (3) the phase-25/26
+mod-opened menu is closed before the phase-27 click, as in 0.2.17. Every failed attempt is kept as
+`e2e-oak-slab-flake*.log` / `e2e-oak-slab-face-fix*.log` / `e2e-selftest-oak-slab-flake*.log` — none
+is called green; the identical final leg passed unchanged.
+
+### Changelog for the resubmission (0.2.18)
+
+> Supersedes 0.2.17 (held unpublished with the upstream 404). Carries the jar's
+> `reinforced_oak_slab` → `minecraft:oak_slab` pair: three jar meshes and two parents, a 26.3 item
+> definition, and an explicit `waterlogged` ruling — the artefact's slab class declares
+> `WATERLOGGED` and 26.3's oak slab declares `type`/`waterlogged`, so **both** properties are copied
+> by `convertTo*` (unlike the stair's carried three-property set). The two-slot reinforcer menu, the
+> one-shot tool rule, the keypad, the modules, the passcode containers, the salted SHA-256, the
+> SDK-only dependency set and the save format are unchanged. Version 0.2.18.
+
+## Next slice
+
+**Family:** the **four-property fence-gate pair** (`reinforced_oak_fence_gate` →
+`minecraft:oak_fence_gate`) — the next property-bearing shape in the gap list
+(*"the whole reinforced-block family"* minus the cube, stair, log and slab pairs). It fits tier
+**deep** in the same logic+machines shape: one more conversion pair, its jar blockstate/meshes and a
+fourth per-target property set. The artefact has
+`assets/securitycraft/blockstates/reinforced_oak_fence_gate.json` (1,954 B) and 26.3 declares
+`facing`/`in_wall`/`open`/`powered` — a property set not yet exercised. Before dispatch, inventory
+the fence-gate models for `builtin/entity` and confirm the 26.3 schema and the parent chain; keep
+the keypad chest `blocked(register_block_entity_renderers)` and the cameras/mines/lasers behind it.
+
+**In-game assertion that would prove it:** place
+`minecraft:oak_fence_gate[facing=east,open=true,powered=false,in_wall=false]`, convert it with the
+carried reinforcer and assert the reinforced id **and all four copied values** with parsed
+`ctl block`; `SELFTEST=oak-fence-gate` inverts one copied property and ends `EXIT:1`. Click the
+fence gate with `ctl interact X Y Z` (no fixed face — the same half-height/hitbox lesson as the
+slab) and close any mod-opened reinforcer menu before the click.
+
+## Slice 19 — the four-property fence-gate pair (2026-11-25, SDK `0a875da`) — 0.2.19
+
+**Slice and gap line.** The verbatim `## Next slice` above: *"the four-property fence-gate pair
+(`reinforced_oak_fence_gate` → `minecraft:oak_fence_gate`) — the next property-bearing shape in the
+gap list (*'the whole reinforced-block family'* minus the cube, stair, log and slab pairs)"*.
+Class **content**, tier **deep** in the ledger; the delivered shape stays the port's existing
+**logic + machines** half (one more conversion pair, static jar meshes, one pure property-copy
+rule, one block-scoped use part) — no new block entity, renderer, hook kind or re-tiering. The
+keypad chest stays `blocked(register_block_entity_renderers)` (slice 10, not retried); cameras,
+mines and lasers stay behind it.
+
+**Gate first (no `blocked` symbol).** The jar's blockstate, four gate meshes, four template
+meshes, the item model and the loot table were inventoried byte-for-byte; zero `builtin/entity`
+hits; the four leaf models resolve through the four carried templates, whose chain ends at
+`block/block` (a built-in parent already used here) or stands alone with eight elements; the
+26.3 `minecraft:oak_fence_gate` schema declares `facing`/`in_wall`/`open`/`powered` (32 states)
+and the `oak_planks` texture is present. No renderer and no missing parent → proceed. Evidence:
+`oak-fence-gate-inventory.log` (all eleven jar shas and the schema dump).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held six pairs and `converted_properties` had no gate arm.
+Forwarded `cargo test --offline`
+([`oak-fence-gate-red.log`](../../_shared/evidence/securitycraft/oak-fence-gate-red.log)):
+
+```
+---- runtime::tests::a_fence_gate_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_fence_gate_pair_converts_both_ways' (2106527) panicked at src/runtime.rs:1935:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_oak_fence_gate")
+
+---- runtime::tests::converting_a_fence_gate_copies_all_four_properties stdout ----
+thread 'runtime::tests::converting_a_fence_gate_copies_all_four_properties' (2106556) panicked at src/runtime.rs:1950:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_oak_fence_gate"
+ right: "securitycraft:reinforced_oak_fence_gate[facing=east,in_wall=false,open=true,powered=false]"
+
+test result: FAILED. 79 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` then gained the seventh pair, `FENCE_GATE_PROPERTIES = ["facing", "in_wall", "open",
+"powered"]` was added, and `converted_properties` selects it for both gate ids. **81 tests pass.**
+
+**An engine gap found in game, and the closest supported API.** The first in-game leg reached
+phase 28 but the vanilla gate merely toggled `open` instead of converting. A focused probe
+(`oak-fence-gate-probe.log`, `-probe2.log`, `-probe3.log`, `-probe4.log`) established, with the
+same launcher-built game, that (a) the reinforced gate's own state schema accepts all four
+properties (`powered=true` reads back), (b) the held reinforcer is selected, yet (c) a temporary
+broadcast at the top of `on_conversion_use` printed nothing — the item's `use_on` hook is
+**never called** for a fence gate, because the gate's own `useItemOn` consumes the click before
+`ItemStack.useOn` (the SDK's `hook:use_on` doc says it runs "once the block itself let the click
+through"). This is not a state-id or a copy-rule bug. The closest supported surface is the
+**block-scoped `BlockPart::use_item_on`**: the conversion core is factored into `convert_at`,
+and a `FenceGate` part attached to both `minecraft:oak_fence_gate` and
+`securitycraft:reinforced_oak_fence_gate` converts only when the held stack is one of the two
+universal tools (every other click returns `None` and keeps vanilla's gate behaviour). The
+temporary diagnostics and probe were removed from the delivered sources; the probe script was
+retained under `tools/probe-fence.sh` as the record of the measurement. No new hook kind or
+renderer was invented.
+
+### What the slice implements
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`, `converted_state`): the
+  seventh conversion pair in both directions and a fourth per-target set copying all four
+  properties in canonical alphabetical order. A target outside the table copies nothing.
+- **Carried content**: `securitycraft:reinforced_oak_fence_gate` → `minecraft:oak_fence_gate`
+  with the jar's 16-variant blockstate, four gate meshes and four template meshes, the jar's
+  item model plus a 26.3 item definition, a simplified single-item loot table, lang, creative-tab
+  and pickaxe-tag entries; hardness 2.0, 3.6e6 resistance, `requires_tool`, iron-block sounds.
+  No new texture: the leaf meshes use the vanilla `oak_planks` texture.
+- **Glue**: the new block item is bound to `ReinforcedItem` (its placer becomes the owner), and
+  the shared `convert_at` now serves both the tools' `ItemPart::use_on` (the earlier pairs) and
+  the fence gates' `BlockPart::use_item_on` (this pair, both directions).
+- **In-game leg**: phase 28 places
+  `minecraft:oak_fence_gate[facing=east,open=true,powered=false,in_wall=false]`, closes any
+  mod-opened menu, clicks with face-free `ctl interact`, and asserts the reinforced id and all
+  four values from parsed `ctl block`; `SELFTEST=oak-fence-gate` inverts the copied `powered`
+  value and fails exactly there. `tools/e2e.sh` is not packed, so the harness edits do not
+  change the delivered bytes.
+
+### Verification (0.2.19, SDK `0a875da`, 2026-11-25)
+
+Every Rust step ran through **forwarded** `build-slot.sh` leases on `AdLf-PC`
+(`build-slot: forwarding … to the remote runner`, relative `--port ports/securitycraft`,
+`CARGO_INCREMENTAL=0`, **no `BUILD_LOCAL=1`**). The launcher build and game legs stayed local
+(the e2e is `--offscreen`). Evidence under `../_shared/evidence/securitycraft/` and
+`../_shared/evidence/securitycraft-e2e/`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| Inventory gate | `oak-fence-gate-inventory.log` | 11 jar files, 0 `builtin/entity`, parents resolve, 32 states |
+| Red | `oak-fence-gate-red.log` | **79 passed / 2 failed**, pair map + four-property copy |
+| Tests | `oak-fence-gate-final-test-run.log`, `sdk-test.log` | **81 passed**, 0 failed |
+| Format + lints | `oak-fence-gate-fix-lint.log` | `cargo fmt --check` clean, clippy exit 0, **0 warnings** |
+| Two builds + `cmp` | `oak-fence-gate-build.log` | **byte-identical**, `rm -f Cargo.lock` before each |
+| Delivered | `securitycraft.hmod` | **150,447 B**, SHA-256 `90f7c4ce0cb270105fb953b32edfe68fe2af35926c16e445338fa3e4c422e6a7`, **202 entries**, no `Cargo.lock`, version 0.2.19 |
+| Registry check | `oak-fence-gate-check-fits.log` | `securitycraft 0.2.19 (native-mod, format native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0, for 26.3)`, same SHA, EXIT 0 |
+| `fits --build 0a875da91dbb0fdcb7ba8c42c11341aa229af51a` | `oak-fence-gate-check-fits.log` | `0a875da  made for`, EXIT 0 |
+| `fits --build 0b14f8acfd97fa2c750e42795249dcc981178ca4` | `oak-fence-gate-check-fits.log` | `0b14f8a  fits`, EXIT 0, same SHA (short ids 404 on the API) |
+| Gate | `oak-fence-gate-verify-sdk-package.log` | **1/1**, `package matches the tree`, SDK-only deps (R9), no lock, 81 tests |
+| Launcher build | `oak-fence-gate-launcher-build.log` | `Compiling securitycraft (1 of 1)`, `native-0a875da-adf0a4e0a8fb built` (stale 0.2.18 tag moved aside first) |
+| Recipe types | `oak-fence-gate-check-recipe-types.log` | `securitycraft: ok`, EXIT 0 |
+
+### In-game proof (0.2.19, launcher-built game)
+
+| Check | Evidence | Result |
+|---|---|---|
+| PASS leg | `e2e-oak-fence-gate.log` | **PASS + `EXIT:0`**, all 28 phases incl. phase 28 |
+| Control (unmodified Nightly) | `e2e-control.log` | **`EXIT:1`** at phase 1, ids unknown (`the package is not loaded`) |
+| SELFTEST (oak-fence-gate) | `e2e-selftest-oak-fence-gate.log` | **`EXIT:1`** at phase 28, "expected powered NOT to be copied" |
+| Prior SELFTESTs | `e2e-selftest*.log` | unchanged green names in the same strict check; the earlier phases are green again in this PASS leg |
+| Strict log checker | `oak-fence-gate-check-e2e-logs.log` | `logs=78 ok=78`, missing-exit 0, bad-exit 0, EXIT 0 |
+
+Phase 28 in the PASS leg (`e2e-oak-fence-gate.log`):
+
+```
+== phase 28: the four-property fence-gate pair copies facing, in_wall, open and powered ==
+vanilla fence gate before: minecraft:oak_fence_gate / minecraft:oak_fence_gate[facing=east,in_wall=false,open=true,powered=false]
+reinforcer on the vanilla fence gate: {"block":{"block":"securitycraft:reinforced_oak_fence_gate",...,"state":"securitycraft:reinforced_oak_fence_gate[facing=east,in_wall=false,open=true,powered=false]"},"block_before":"minecraft:oak_fence_gate[facing=east,in_wall=false,open=true,powered=false]","changed":true,...,"ok":true,...}
+fence gate after the reinforcer: securitycraft:reinforced_oak_fence_gate / securitycraft:reinforced_oak_fence_gate[facing=east,in_wall=false,open=true,powered=false]
+PASS-oak-fence-gate: a placed vanilla oak_fence_gate[facing=east,open=true,powered=false,in_wall=false] converted to securitycraft:reinforced_oak_fence_gate with all four properties copied (read from parsed ctl block), while the slab, log, stair and cube pairs from the earlier phases stayed green
+EXIT:0
+```
+
+`SELFTEST=oak-fence-gate` inverts only `powered` and fails at exactly that assertion on the
+delivered build, so the four-value read is not vacuous. Three pre-existing placement/vantage
+flakes stopped earlier legs (phase 21 "no visible face", phase 14 keypad placement, phase 26
+"stone in the way"); each failed log is kept as `e2e-oak-fence-gate-flake21.log`, `-flake14.log`
+and `-flake26.log`, none was called green, and the identical final leg passed unchanged.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_oak_fence_gate` block/item → `minecraft:oak_fence_gate` conversion | **tested** — phase 28 (in-game), inverted by `SELFTEST=oak-fence-gate` |
+| `facing`/`in_wall`/`open`/`powered` copied by `convertTo*` (non-default values) | **tested** — phase 28: all four read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla gate) | **unit test** `converting_a_fence_gate_copies_all_four_properties`; the remover is bound in the same block part, not driven headlessly this slice |
+| the four-property set from the jar blockstate + 26.3 schema | **unit test** + `oak-fence-gate-inventory.log` |
+| the block-scoped use path for a click-consuming block | **tested** — probe 1–4 (hook never called) and phase 28 (conversion after the part) |
+| keypad chest | **`blocked(register_block_entity_renderers)`** — slice 10, unchanged |
+| cameras / mines / lasers | **not ported** — remaining gap list |
+
+### Deviations recorded by this slice
+
+1. **The conversion runs from a block-scoped `use_item_on` part, not the tool's `use_on`.**
+   Measured in game: a fence gate consumes its own right click, so `ItemPart::use_on` is never
+   reached (the SDK's `hook:use_on` contract says it runs after the block lets the click
+   through). The part is attached only to the two gate ids and only answers for the held
+   reinforcer/remover, so every other gate click keeps vanilla behaviour. This changes *where*
+   the conversion is dispatched, not its rule or result.
+2. **The jar's blockstate omits `powered`** (16 variants over `facing`/`in_wall`/`open`); 26.3
+   declares it (32 states). The copy rule follows the target schema and copies `powered=false`
+   explicitly; the reinforced gate reads all four values back in game.
+3. **The jar's loot table copies the block entity's custom name; the port keeps the
+   reinforced-family single-item loot table**, as for the cube/stair/log/slab pairs.
+4. **The state rides the position-keyed stash**, as in 0.2.15–0.2.18: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by the stash, which
+   is not saved to disk.
+
+Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+### Changelog for the resubmission (0.2.19)
+
+> Supersedes 0.2.18 (held unpublished with the upstream 404). Carries the jar's
+> `reinforced_oak_fence_gate` → `minecraft:oak_fence_gate` pair: four gate meshes, four
+> templates, a 26.3 item definition, and a fourth per-target property set that copies
+> `facing`/`in_wall`/`open`/`powered`. Because a fence gate consumes its own right click before
+> the tool's `use_on`, the conversion is dispatched through a block-scoped `use_item_on` part
+> attached to both gates (measured in game); all other clicks keep vanilla behaviour. The
+> reinforcer menu, the earlier pairs, the keypad, the modules, the passcode containers, the
+> salted SHA-256, the SDK-only dependency set and the save format are unchanged. Version 0.2.19.
+
+## Next slice
+
+**Family:** the **reinforced oak fence pair** (`reinforced_oak_fence` → `minecraft:oak_fence`),
+from the gap line *"the whole reinforced-block family"* minus the cube, stair, log, slab and
+fence-gate pairs. The jar carries
+`assets/securitycraft/blockstates/reinforced_oak_fence.json` (528 B) and 26.3 declares the
+five-property set `east`/`north`/`south`/`west`/`waterlogged` (32 states) — a set not yet
+exercised (five values, connection flags, and waterlogging outside the slab pair). It fits tier
+**deep** in the same logic+machines shape: one more conversion pair, one more jar mesh chain and
+a fifth per-target property set. Gate first: inventory the fence meshes for `builtin/entity`,
+confirm the 26.3 schema and parent chain, and stop with `blocked(<symbol>)` if a renderer is
+needed. The keypad chest stays `blocked(register_block_entity_renderers)`; cameras/mines/lasers
+stay behind it.
+
+**In-game assertion that would prove it:** place
+`minecraft:oak_fence[east=true,north=false,south=true,west=false,waterlogged=false]` beside a
+supporting post so the flags are not recomputed, convert with the carried reinforcer (close any
+mod-opened menu first), and assert the reinforced id and all five values from parsed
+`ctl block`; `SELFTEST=oak-fence` inverts one copied connection flag and ends `EXIT:1`.
+
+
+## Slice 20 — the reinforced oak fence pair (2026-11-25, SDK `0a875da`) — 0.2.20
+
+**Slice and gap line.** The verbatim `## Next slice` above: *"the reinforced oak fence pair
+(`reinforced_oak_fence` → `minecraft:oak_fence`) … from the gap line 'the whole reinforced-block
+family' minus the cube, stair, log, slab and fence-gate pairs"*. Class **content**, tier **deep**
+in the ledger; the delivered shape stays the port's existing **logic + machines** half (one more
+conversion pair, static jar meshes, one pure property-copy rule, one block-scoped use part) — no
+new block entity, renderer, hook kind or re-tiering. The keypad chest stays
+`blocked(register_block_entity_renderers)` (slice 10, not retried); cameras, mines and lasers stay
+behind it.
+
+**Gate first (no `blocked` symbol).** The jar's blockstate, three leaf meshes, three parents, the
+item model and the loot table were inventoried byte-for-byte (nine files, all shas in
+`oak-fence-inventory.log`); zero `builtin/entity`; the leaf chain ends at `block/block` (a built-in
+parent already used here) or at a standalone model with elements; 26.3's `minecraft:oak_fence`
+schema declares exactly `east`/`north`/`waterlogged`/`south`/`west`, 32 states, and the
+`oak_planks` texture is present. No renderer and no missing parent → proceed.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held seven pairs and `converted_properties` had no fence arm.
+Forwarded `cargo test --offline`
+([`oak-fence-red.log`](../../_shared/evidence/securitycraft/oak-fence-red.log)):
+
+```
+---- runtime::tests::a_fence_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_fence_pair_converts_both_ways' (2380451) panicked at src/runtime.rs:1994:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_oak_fence")
+
+---- runtime::tests::converting_a_fence_copies_all_five_properties stdout ----
+thread 'runtime::tests::converting_a_fence_copies_all_five_properties' (2380484) panicked at src/runtime.rs:2009:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_oak_fence"
+ right: "securitycraft:reinforced_oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]"
+
+test result: FAILED. 81 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` then gained the eighth pair, `FENCE_PROPERTIES = ["east", "north", "south",
+"waterlogged", "west"]` was added, and `converted_properties` selects it for both fence ids.
+**83 tests pass.**
+
+**The `waterlogged` ruling — as read, not invented.** The jar's `reinforced_oak_fence.json` is a
+five-way multipart keyed only on the four connection flags; a blockstate predicate may omit a
+property, so that alone does not prove absence. 26.3 declares `waterlogged` on the oak fence, and
+upstream's `convertTo*` copies every source property the target declares, so all five are copied
+in canonical alphabetical order. This is per-pair, like the slab's ruling (the stair's carried
+set drops `waterlogged`).
+
+**The click-consuming block, proven in game.** Slice 19 measured that a fence gate consumes its
+own right click before the tool's `use_on`. This slice binds the same tool-gated block-scoped
+`use_item_on` part to both oak-fence ids, and phase 29 proves it two ways: a stone click leaves
+the fence vanilla (`changed=false`), while the reinforcer click converts it. The shared
+`convert_at` core is unchanged; only the dispatch site is block-scoped.
+
+### What the slice implements
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`, `converted_state`): the
+  eighth conversion pair in both directions and a fifth per-target set copying all five
+  properties. A target outside the table copies nothing.
+- **Carried content**: `securitycraft:reinforced_oak_fence` → `minecraft:oak_fence` with the jar's
+  multipart blockstate, three leaf meshes and three parents, the jar's item model plus a 26.3 item
+  definition, the jar's single-item loot table, lang, creative-tab and pickaxe-tag entries;
+  hardness 2.0, 3.6e6 resistance, `requires_tool`, iron-block sounds. No new texture: the meshes
+  use the vanilla `oak_planks` texture.
+- **Glue**: the new block item is bound to `ReinforcedItem` (its placer becomes the owner), and
+  the tool-gated `on_click_consuming_block_use` now serves both the gate and the fence parts.
+- **In-game leg**: phase 29 places
+  `minecraft:oak_fence[east=true,north=false,south=true,west=false,waterlogged=false]` beside
+  **solid** same-height neighbours, checks that a non-tool click leaves it alone, converts with
+  the carried reinforcer after closing any menu, and asserts the reinforced id and all five
+  values from parsed `ctl block`; `SELFTEST=oak-fence` inverts the copied `east` flag.
+  `tools/e2e.sh` is not packed, so the harness edits do not change the delivered bytes.
+
+### Verification (0.2.20, SDK `0a875da`, 2026-11-25)
+
+Every Rust step ran through **forwarded** `build-slot.sh` leases on `AdLf-PC`
+(`build-slot: forwarding … to the remote runner`, relative `--port ports/securitycraft`,
+`CARGO_INCREMENTAL=0`, **no `BUILD_LOCAL=1`**). The SDK, launcher and game legs stayed local.
+Evidence under `../_shared/evidence/securitycraft/` and `../_shared/evidence/securitycraft-e2e/`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| Inventory gate | `oak-fence-inventory.log` | 9 jar files, 0 `builtin/entity`, parents resolve, 32 states |
+| Red | `oak-fence-red.log` | **81 passed / 2 failed**, pair map + five-property copy |
+| Tests | `oak-fence-test.log`, `sdk-test.log` (regenerated on the final 0.2.20 tree) | **83 passed**, 0 failed |
+| Format + lints | `oak-fence-lint.log`, `sdk-clippy.log` | `cargo fmt --check` clean, clippy exit 0, **0 warnings** |
+| Two builds + `cmp` | `oak-fence-build.log` | **byte-identical**, `rm -f Cargo.lock` before each |
+| Delivered | `securitycraft.hmod` | **154,881 B**, SHA-256 `661f64b6d38c73b68b5a37382589add3875b20895c347e0876ffc7f16c4e6149`, **213 entries**, no `Cargo.lock`, version 0.2.20 |
+| Registry check | `oak-fence-check-fits.log` | `securitycraft 0.2.20 (native-mod, format native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0, for 26.3)`, same SHA, EXIT 0 |
+| `fits --build 0a875da91dbb0fdcb7ba8c42c11341aa229af51a` | `oak-fence-check-fits.log` | `0a875da  made for`, EXIT 0 |
+| `fits --build 0b14f8acfd97fa2c750e42795249dcc981178ca4` | `oak-fence-check-fits.log` | `0b14f8a  fits`, EXIT 0, same SHA (40-hex ids; short ids 404) |
+| Gate | `oak-fence-verify-sdk-package.log` | **1/1**, `package matches the tree`, SDK-only deps (R9), no lock, 83 tests |
+| Launcher build | `oak-fence-launcher-build.log` | `Compiling securitycraft (1 of 1)`, `native-0a875da-7dc6693cee61 built` |
+| Recipe types | `oak-fence-check-recipe-types.log` | `securitycraft: ok`, EXIT 0 |
+
+### In-game proof (0.2.20, launcher-built game)
+
+| Check | Evidence | Result |
+|---|---|---|
+| PASS leg | `e2e-oak-fence.log` | **PASS + `EXIT:0`**, all 29 phases incl. phase 29 |
+| Control (unmodified Nightly) | `e2e-control.log` | **`EXIT:1`** at phase 1, ids unknown (`the package is not loaded`) |
+| SELFTEST (oak-fence) | `e2e-selftest-oak-fence.log` | **`EXIT:1`** at phase 29, "expected east NOT to be copied" |
+| Prior SELFTESTs | `e2e-selftest*.log` | unchanged green names in the same strict check; earlier phases green again in this PASS build |
+| Strict log checker | `oak-fence-check-e2e-logs.log` | `logs=81 ok=81`, missing-exit 0, bad-exit 0, EXIT 0 |
+
+Phase 29 in the PASS leg (`e2e-oak-fence.log`):
+
+```
+== phase 29: the five-property fence pair copies east, north, south, waterlogged and west ==
+vanilla fence before: minecraft:oak_fence / minecraft:oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]
+stone on the vanilla fence: {"block":{"block":"minecraft:oak_fence",...,"state":"minecraft:oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]"},"changed":false,...,"ok":true,...}
+reinforcer on the vanilla fence: {"block":{"block":"securitycraft:reinforced_oak_fence",...,"state":"securitycraft:reinforced_oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]"},"block_before":"minecraft:oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]","changed":true,...,"ok":true,...}
+fence after the reinforcer: securitycraft:reinforced_oak_fence / securitycraft:reinforced_oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]
+PASS-oak-fence: a placed vanilla oak_fence[east=true,north=false,south=true,west=false,waterlogged=false] converted to securitycraft:reinforced_oak_fence with all five properties copied (read from parsed ctl block), a stone click left the same fence vanilla, and the gate, slab, log, stair and cube pairs from the earlier phases stayed green
+EXIT:0
+```
+
+`SELFTEST=oak-fence` inverts only `east` and fails exactly there on the delivered build, so the
+five-value read is not vacuous. Three harness defects were diagnosed and fixed while reaching
+phase 29, none in the package: (1) `ctl select ITEM` needs the item in the hotbar, so the stone
+control is now given first; (2) the rig sits outside the main platform and the player fell out
+of reach, so the north-west vantage now has its own floor and is re-aimed after the control;
+(3) the support posts must be **solid** at the same height — the engine's `fence_connects_to`
+attaches to a solid face or a same-tag fence, and the reinforced fence is not in the fences tag,
+so vanilla fence posts recomputed all four flags to false on the swap. Every failed attempt is
+kept as `e2e-oak-fence-flake*.log` / `e2e-selftest-oak-fence-flake26.log`; none is called green,
+and the identical final legs passed unchanged.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_oak_fence` block/item → `minecraft:oak_fence` conversion | **tested** — phase 29 (in-game), inverted by `SELFTEST=oak-fence` |
+| `east`/`north`/`south`/`waterlogged`/`west` copied by `convertTo*` (non-default flags) | **tested** — phase 29: all five read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla fence) | **unit test** `converting_a_fence_copies_all_five_properties`; the remover is bound in the same block part, not driven headlessly this slice |
+| the five-property set from the 26.3 schema | **unit test** + `oak-fence-inventory.log` |
+| the block-scoped use path answers only for the held tool | **tested** — phase 29 stone click (`changed=false`) vs reinforcer click |
+| keypad chest | **`blocked(register_block_entity_renderers)`** — slice 10, unchanged |
+| cameras / mines / lasers | **not ported** — remaining gap list |
+
+### Deviations recorded by this slice
+
+1. **The jar's blockstate omits `waterlogged`** (a five-way multipart over the connection flags);
+   26.3 declares it (32 states). The copy rule follows the target schema and copies
+   `waterlogged=false` explicitly, as for the slab and gate pairs.
+2. **The conversion runs from a block-scoped `use_item_on` part**, as measured for the gate: a
+   fence consumes its own right click before the tool's `use_on`. The part is attached only to the
+   two fence ids and only answers for the reinforcer/remover; a stone click keeps vanilla
+   behaviour. This changes *where* the conversion is dispatched, not its rule or result.
+3. **The phase-29 supports are solid stone, not fence posts.** On the swap the engine recomputes
+   connection flags from neighbours; a reinforced fence is not in the `fences` tag, so posts of
+   the vanilla fence lose the connection. Solid neighbours keep the asserted flags stable on both
+   sides of the conversion — a harness rig choice, not a change to the copy rule.
+4. **The jar's fence recipe is not carried** (it needs `securitycraft:reinforced_oak_planks`, a
+   carried block, but the reinforcer menu supplies the converted block in this port); as for the
+   other reinforced pairs, no new recipe was added.
+5. **The state rides the position-keyed stash**, as in 0.2.15–0.2.19: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by the stash, which is
+   not saved to disk.
+
+Skills: superpowers/using-superpowers, brainstorming, writing-plans, test-driven-development, systematic-debugging, verification-before-completion; BeautifulRust/rust-best-practices
+
+### Changelog for the resubmission (0.2.20)
+
+> Supersedes 0.2.19 (held unpublished). Carries the jar's `reinforced_oak_fence` →
+> `minecraft:oak_fence` pair: the five-way multipart blockstate, three leaf meshes and three
+> parents, a 26.3 item definition, and a fifth per-target property set that copies
+> `east`/`north`/`south`/`waterlogged`/`west`. Like the fence gate, the fence consumes its own
+> right click, so the conversion is dispatched by a tool-gated block-scoped `use_item_on` part
+> attached to both fence ids (proved by a non-tool control click in game). The reinforcer menu,
+> the earlier pairs, the keypad, the modules, the passcode containers, the salted SHA-256, the
+> SDK-only dependency set and the save format are unchanged. Version 0.2.20.
+
+## Next slice
+
+**Family:** the **cobblestone wall pair** (`reinforced_cobblestone_wall` →
+`minecraft:cobblestone_wall`), from the gap line *"the whole reinforced-block family"* minus the
+cube, stair, log, slab, fence-gate and fence pairs. The jar carries
+`assets/securitycraft/blockstates/reinforced_cobblestone_wall.json` (a multipart over `up` and
+`north`/`east`/`south`/`west` low/mid/tall) and 26.3 declares
+`east`/`north`/`south`/`up`/`waterlogged`/`west` (324 states) — a sixth per-target property set
+with a new shape (`up`, and three-valued side states) not yet exercised. It fits tier **deep** in
+the same logic+machines shape: one more conversion pair, its jar mesh chain, and a new pure
+property-copy rule; no renderer, block entity or hook kind. Gate first: inventory the wall meshes
+for `builtin/entity`, confirm the 26.3 schema and parent chain, and stop with `blocked(<symbol>)`
+if a renderer is needed. The keypad chest stays `blocked(register_block_entity_renderers)`;
+cameras/mines/lasers stay behind it.
+
+**In-game assertion that would prove it:** place
+`minecraft:cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]` with
+solid same-height neighbours (the fence rig's `fence_connects_to` lesson), convert with the
+carried reinforcer after closing any menu, and assert the reinforced id and **all six copied
+values** from parsed `ctl block`; `SELFTEST=oak-wall` inverts one copied side value and ends
+`EXIT:1`.
+
+## Slice 21 — the six-property cobblestone wall pair (2026-11-25, SDK `0a875da`) — 0.2.21
+
+**Slice and gap line.** The verbatim `## Next slice` above: the **cobblestone wall pair**
+(`reinforced_cobblestone_wall` → `minecraft:cobblestone_wall`) from the gap line *"the whole
+reinforced-block family"* minus the cube, stair, log, slab, fence-gate and fence pairs. Class
+**content**, tier **deep** in the ledger; the delivered shape stays the port's logic+machines
+half (one more conversion pair, static jar meshes, one pure property-copy rule, one
+block-scoped tool-gated `use_item_on`) — no new block entity, renderer, hook kind or re-tiering.
+The keypad chest stays `blocked(register_block_entity_renderers)` (slice 10, not retried);
+cameras, mines and lasers stay behind it.
+
+**Gate first — no `blocked` symbol.** The jar's nine-way multipart blockstate, four leaf
+meshes, four parents, item model and loot table were inventoried byte-for-byte
+([`cobblestone-wall-inventory.log`](../../_shared/evidence/securitycraft/cobblestone-wall-inventory.log)):
+zero `builtin/entity`; the parent chain ends at `block/block` (already used here) or at a
+standalone model with elements. The prepared 26.3 `model-states.json` declares exactly
+`east`/`north`/`south`/`up`/`waterlogged`/`west` for `minecraft:cobblestone_wall`, **324 states**
+(the four side flags are `low`/`none`/`tall`, not the brief's guessed `low`/`mid`/`tall` — the
+artefact wins). No renderer, no missing parent → proceed.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held eight pairs and `converted_properties` had no wall arm.
+Forwarded `cargo test --offline`
+([`cobblestone-wall-red.log`](../../_shared/evidence/securitycraft/cobblestone-wall-red.log)):
+
+```
+---- runtime::tests::a_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_wall_pair_converts_both_ways' (2480620) panicked at src/runtime.rs:2045:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_cobblestone_wall")
+
+---- runtime::tests::converting_a_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_wall_copies_all_six_properties' (2480633) panicked at src/runtime.rs:2060:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_cobblestone_wall"
+ right: "securitycraft:reinforced_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+
+test result: FAILED. 83 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` gained the ninth pair, `WALL_PROPERTIES = ["east", "north", "south", "up",
+"waterlogged", "west"]` was added and selected for both wall ids. **85 tests pass.**
+
+### What the slice implements
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`, `converted_state`): the
+  ninth conversion pair in both directions and a sixth per-target set copying all six
+  properties in canonical alphabetical order. A target outside the table copies nothing.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, four parents,
+  item model and single-item loot table byte-for-byte; a 26.3 item definition, block
+  declaration (`minecraft:cobblestone_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/cobblestone`).
+- **Glue**: the new block item is bound to `ReinforcedItem` (its placer becomes the owner), and a
+  new block-scoped, tool-gated `Wall` `use_item_on` part is attached to both wall ids — the
+  engine recomputes wall connections on the swap, so only the held tool may convert.
+- **In-game leg**: phase 30 places a wall with three solid neighbours and a block above, converts
+  with the carried reinforcer after closing any menu, and asserts the reinforced id and all six
+  values from parsed `ctl block`; `SELFTEST=oak-wall` inverts `east` and ends `EXIT:1`.
+  `tools/e2e.sh` is not packed, so harness fixes do not change the delivered bytes.
+
+### Verification (0.2.21, SDK `0a875da`, 2026-11-25)
+
+Every Rust step ran through **forwarded** `build-slot.sh` leases on `AdLf-PC`
+(`build-slot: forwarding … to the remote runner`, relative `--port ports/securitycraft`,
+`CARGO_INCREMENTAL=0`, **no `BUILD_LOCAL=1`**); the SDK, launcher and game legs stayed local.
+Evidence under `../_shared/evidence/securitycraft/` and `../_shared/evidence/securitycraft-e2e/`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| Inventory gate | `cobblestone-wall-inventory.log` | 8 jar files, 0 `builtin/entity`, parents resolve, 324 states |
+| Red | `cobblestone-wall-red.log` | **83 passed / 2 failed**, pair map + six-property copy |
+| Tests | `cobblestone-wall-test.log`, `sdk-test.log` (regenerated on the final 0.2.21 tree) | **85 passed**, 0 failed |
+| Format + lints | `cobblestone-wall-lint.log`, `sdk-clippy.log` | fmt clean, clippy exit 0, **0 warnings** |
+| Two builds + `cmp` | `cobblestone-wall-build.log` | **byte-identical**, `rm -f Cargo.lock` before each |
+| Delivered | `securitycraft.hmod` | **160,201 B**, SHA-256 `d5dec8143cb7f97f234d20f447aecb0f2594e0844d4e7c6df32666fa6fdda306`, **226 entries**, no `Cargo.lock`, version 0.2.21 |
+| Registry check | `cobblestone-wall-check-fits.log` | `securitycraft 0.2.21 (native-mod, format native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0, for 26.3)`, same SHA, EXIT 0 |
+| `fits --build 0a875da91dbb0fdcb7ba8c42c11341aa229af51a` | `cobblestone-wall-check-fits.log` | `0a875da  made for`, EXIT 0 |
+| `fits --build 0b14f8acfd97fa2c750e42795249dcc981178ca4` | `cobblestone-wall-check-fits.log` | `0b14f8a  fits`, EXIT 0, same SHA (short ids 404, full 40-hex used) |
+| Gate | `cobblestone-wall-verify-sdk-package.log` | **1/1**, `package matches the tree`, SDK-only deps (R9), no lock, 85 tests |
+| Launcher build | `cobblestone-wall-launcher-build.log` | `Compiling securitycraft (1 of 1)`, no registry crates, `native-0a875da-59d1b8c052bb built` |
+| Recipe types | `cobblestone-wall-check-recipe-types.log` | `securitycraft: ok`, EXIT 0 |
+
+### In-game proof (0.2.21, launcher-built game)
+
+| Check | Evidence | Result |
+|---|---|---|
+| PASS leg | `securitycraft-e2e/e2e-oak-wall.log` | **PASS + `EXIT:0`**, all 30 phases incl. phase 30 |
+| Control (unmodified Nightly) | `e2e-control.log` | **`EXIT:1`** at phase 1, ids unknown (`the package is not loaded`) |
+| Ids-unknown control | `e2e-ids-unknown.log` | PASS + `EXIT:0`, ids unknown |
+| SELFTEST (oak-wall) | `e2e-selftest-oak-wall.log` | **`EXIT:1`** at phase 30, "expected east NOT to be copied" |
+| Prior SELFTESTs (20 names, re-run on 0.2.21) | `e2e-selftest*.log` | each `EXIT:1` at its own assertion |
+| Strict log checker | `cobblestone-wall-check-e2e-logs.log` | `logs=94 ok=94`, missing-exit 0, bad-exit 0, EXIT 0 |
+
+Phase 30 in the PASS leg (`e2e-oak-wall.log`):
+
+```
+== phase 30: the six-property wall pair copies east, north, south, up, waterlogged and west ==
+vanilla wall before: minecraft:cobblestone_wall / minecraft:cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+reinforcer on the vanilla wall: {"block":{"block":"securitycraft:reinforced_cobblestone_wall","loaded":true,"pos":[37,101,28],"state":"securitycraft:reinforced_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]"},"block_before":"minecraft:cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]","changed":true,...,"ok":true,...}
+wall after the reinforcer: securitycraft:reinforced_cobblestone_wall / securitycraft:reinforced_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-oak-wall: a placed vanilla cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_cobblestone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green
+EXIT:0
+```
+
+`SELFTEST=oak-wall` inverts only `east` and fails exactly there on the delivered build, so the
+six-value read is not vacuous. Harness-only defects diagnosed and fixed on the way, none in the
+package: the stone used for the fence's non-tool control can land on the fence's upper face and
+occlude the reinforcer's raycast (cleared after the control); a 3×3 air pocket clears terrain
+above that off-platform rig; and bounded retries of the known flaky placement **actions**
+(allowlist keypad, both smoker differentials) stop chunk-streaming races. Every failed attempt is
+kept as an `e2e-oak-wall-flake*.log` / `e2e-selftest-*-flake*.log`; none is called green, and the
+identical final legs passed unchanged.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_cobblestone_wall` block/item → `minecraft:cobblestone_wall` conversion | **tested** — phase 30 (in-game), inverted by `SELFTEST=oak-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` (non-default values) | **tested** — phase 30: all six read from parsed `ctl block` |
+| three-valued side enum (`low`/`none`/`tall`) and the 26.3 324-state schema | **unit test** + `cobblestone-wall-inventory.log` |
+| reverse conversion (reinforced → vanilla wall) | **unit test** `a_wall_pair_converts_both_ways`; the remover is bound in the same block part, not driven headlessly this slice |
+| the block-scoped part answers only for the held tool | unchanged — phase 29 stone click (`changed=false`) vs reinforcer click |
+| keypad chest | **`blocked(register_block_entity_renderers)`** — slice 10, unchanged |
+| cameras / mines / lasers | **not ported** — remaining gap list |
+
+### Deviations recorded by this slice
+
+1. **The three side values are `low`/`none`/`tall`, not the brief's `low`/`mid`/`tall`.** Read
+   from the prepared 26.3 `model-states.json` (324 states) and the jar's multipart predicates;
+   the artefact wins. The rule copies the names the target schema declares.
+2. **The in-game wall has `west=none`, not `west=low`.** With solid neighbours on all four sides
+   and a block above, the wall has **no exposed face** and `ctl interact` refuses with "no face
+   of block … is visible" (measured in three attempts). Leaving the west side open recomputes it
+   to `none`, which is one of the three copied values; all six are still asserted from the parsed
+   state. A harness rig choice, not a change to the copy rule or to the carried blockstate.
+3. **The jar's wall recipe is not carried** (it needs `securitycraft:reinforced_cobblestone`, a
+   separate carried block); as for the other reinforced pairs, the reinforcer supplies the
+   converted block.
+4. **The state rides the position-keyed stash**, as in 0.2.15–0.2.20: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by the stash, which is
+   not saved to disk.
+
+Skills: superpowers/using-superpowers, brainstorming, writing-plans, test-driven-development, systematic-debugging, verification-before-completion; BeautifulRust/rust-best-practices, rust-review, rust-port
+
+### Changelog for the resubmission (0.2.21)
+
+> Supersedes 0.2.20 (held unpublished). Carries the jar's `reinforced_cobblestone_wall` →
+> `minecraft:cobblestone_wall` pair: the nine-way multipart blockstate, four leaf meshes, four
+> parents, item model and loot table, and a sixth per-target property set copying
+> `east`/`north`/`south`/`up`/`waterlogged`/`west` in canonical order (the sides are
+> `low`/`none`/`tall` in 26.3's 324-state schema). The conversion is dispatched by a
+> tool-gated block-scoped `use_item_on` attached to both wall ids, as measured for the fence and
+> gate, and proven in game with all six values read from parsed `ctl block` plus an inverted
+> `SELFTEST=oak-wall`. The reinforcer menu, the earlier pairs, the keypad, the modules, the
+> passcode containers, the salted SHA-256, the SDK-only dependency set and the save format are
+> unchanged. Version 0.2.21.
+
+## Next slice
+
+**Family:** the **mossy cobblestone wall pair** (`reinforced_mossy_cobblestone_wall` →
+`minecraft:mossy_cobblestone_wall`), the next wall in the jar and the same gap line *"the whole
+reinforced-block family"*. The jar carries its blockstate, four leaf meshes (`keypad_mossy_*`
+style names via `reinforced_mossy_cobblestone_wall_*`) and item model; its leaf meshes parent to
+the **already-carried** `template_reinforced_wall_*` chain, so only four leaves, a block/item
+definition, loot, lang, creative-tab and tag entries are new. 26.3 declares the same six
+properties and 324 states. It fits tier **deep** in the same conversion shape; no renderer,
+block entity or hook kind. Gate first: inventory the jar's mossy-wall meshes and confirm the
+26.3 schema and parents, stopping with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place
+`minecraft:mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (leaving west open for a clickable face), convert with the
+carried reinforcer after closing any menu, and assert the reinforced id and all six values from
+parsed `ctl block`; `SELFTEST=mossy-wall` must invert `north` and end `EXIT:1`. The cobblestone
+wall phase and the earlier pairs must stay green in the same leg.
+
+## Slice 22 — the six-property mossy cobblestone wall pair (2026-11-25, SDK `0a875da`) — HELD
+
+**Status: `blocked(in-game-green: launcher-sdk-assets)`.** Every non-game check is green; the
+in-game leg could not be run because the launcher's SDK runtime asset is missing campaign-wide
+(orchestrator notice, 2026-11-25). **No version was advanced: 0.2.21 remains the delivered/held
+version.** The tree and the package on disk carry the unverified mossy-wall work under that held
+version; the package is a **candidate** (163,670 B, SHA-256
+`9372442c82d640bc5c8c788889c3c316f7d18df24caea5c6e2283a4be9f6c889`) and **must not be submitted**
+or recorded as 0.2.21's published bytes (those were 160,201 B, `d5dec814…a306`).
+
+**Slice and gap line.** The verbatim `## Next slice` above: the **mossy cobblestone wall pair**
+(`reinforced_mossy_cobblestone_wall` → `minecraft:mossy_cobblestone_wall`), the next wall in the
+jar and the same gap line *"the whole reinforced-block family"*. Class **content**, tier **deep**
+in the ledger; the delivered shape stays the port's logic+machines half (one more conversion pair,
+static jar meshes, one pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new
+block entity, renderer, hook kind or re-tiering. The keypad chest stays
+`blocked(register_block_entity_renderers)` (slice 10, not retried); cameras, mines and lasers stay
+behind it.
+
+**Gate first — no renderer gap.** The jar's nine-way multipart blockstate, four leaf meshes, four
+parents, item model and loot table were inventoried byte-for-byte
+([`mossy-wall-inventory.log`](../../_shared/evidence/securitycraft/mossy-wall-inventory.log)):
+zero `builtin/entity`; every leaf parents to the **already-carried** `template_reinforced_wall_*`
+chain and `reinforced_wall_inventory`, so only four leaves, a block/item definition, loot, lang,
+creative-tab and tag entries are new. The prepared 26.3 `model-states.json` declares exactly
+`east`/`north`/`south`/`up`/`waterlogged`/`west` for `minecraft:mossy_cobblestone_wall`, **324
+states**, side enum `low`/`none`/`tall` (not the brief's guessed `low`/`mid`/`tall`). No renderer,
+no missing parent → proceed.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held nine pairs and `converted_properties` had no mossy-wall arm.
+Forwarded `cargo test --offline`
+([`mossy-wall-red.log`](../../_shared/evidence/securitycraft/mossy-wall-red.log)):
+
+```
+---- runtime::tests::a_mossy_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_mossy_wall_pair_converts_both_ways' (2604055) panicked at src/runtime.rs:2107:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_mossy_cobblestone_wall")
+
+---- runtime::tests::converting_a_mossy_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_mossy_wall_copies_all_six_properties' (2604080) panicked at src/runtime.rs:2122:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_mossy_cobblestone_wall"
+ right: "securitycraft:reinforced_mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+
+test result: FAILED. 85 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` gained the tenth pair, both mossy-wall ids were added to the `WALL_PROPERTIES` arm, and
+the item and both wall ids were bound in `Hooks::register`. **87 tests pass.**
+
+### What the slice adds (unverified in game)
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the tenth conversion pair
+  in both directions and a sixth per-target set copying all six properties in canonical order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:mossy_cobblestone_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/mossy_cobblestone`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both mossy-wall ids — the same tool-gated, block-scoped
+  conversion proven for the cobblestone wall.
+- **Harness**: `tools/e2e.sh` phase 31 is written and fail-capable — place
+  `minecraft:mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the solid-neighbour rig (west open for a clickable face), close any menu, convert with the
+  reinforcer, assert the reinforced id and all six values from parsed `ctl block`;
+  `SELFTEST=mossy-wall` inverts `north` and is written to end `EXIT:1`. It has **not been run**.
+
+### Verification (SDK `0a875da`, 2026-11-25) — non-game only
+
+Every Rust step ran through **forwarded** `build-slot.sh` leases on `AdLf-PC` (relative
+`--port ports/securitycraft`, `CARGO_INCREMENTAL=0`, **no `BUILD_LOCAL=1`**); SDK steps stayed local.
+Evidence under `../_shared/evidence/securitycraft/`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| Inventory gate | `mossy-wall-inventory.log` | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states |
+| Red | `mossy-wall-red.log` | **85 passed / 2 failed**, pair map + six-property copy (verbatim above) |
+| Tests | `mossy-wall-test.log`, `mossy-wall-final-test.log`, `sdk-test.log` | **87 passed**, 0 failed |
+| Format + lints | `mossy-wall-lint.log` | fmt clean, clippy exit 0, **0 warnings** |
+| Two builds + `cmp` | `mossy-wall-build.log` | **byte-identical**, `rm -f Cargo.lock` before each, sha `9372442c…c889` |
+| Delivered candidate | `securitycraft.hmod` | **163,670 B**, SHA-256 `9372442c82d640bc5c8c788889c3c316f7d18df24caea5c6e2283a4be9f6c889`, **235 entries**, no `Cargo.lock`, held version **0.2.21** |
+| Registry check | `mossy-wall-check-fits.log` | `securitycraft 0.2.21 (native-mod, format native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0, for 26.3)`, same SHA, EXIT 0 |
+| `fits --build 0a875da91dbb0fdcb7ba8c42c11341aa229af51a` | `mossy-wall-check-fits.log` | `0a875da  made for`, EXIT 0 |
+| `fits --build 0b14f8acfd97fa2c750e42795249dcc981178ca4` | `mossy-wall-check-fits.log` | `0b14f8a  fits`, EXIT 0, same SHA (full 40-hex ids used) |
+| Gate | `mossy-wall-verify-sdk-package.log` | **1/1**, `package matches the tree`, SDK-only deps (R9), no lock, 87 tests |
+| Recipe types | `mossy-wall-check-recipe-types.log` | `securitycraft: ok`, EXIT 0 |
+| Launcher build | `mossy-wall-launcher-build.log` | **FAILED** — see blocker below; no `Compiling securitycraft (1 of 1)`, no game built |
+| In-game phase 31 / control / `SELFTEST=mossy-wall` | — | **not run** — no game carrying this package could be built |
+
+**Blocker (verbatim, `mossy-wall-launcher-build.log`):**
+
+```
+launcher-game.sh: native-build securitycraft against nightly-2026-11-20-0a875da (the mod compiles; the game is prebuilt)
+Checking 1 mod
+Getting the mod tools for the Nov 20 update: 0 of 102 MB
+error: The mod tools for the Nov 20 update were refused: missing SDK assets: runtime-x86_64-unknown-linux-gnu.tar.xz
+launcher-game.sh: horizon-launcher native-build failed for securitycraft 10
+```
+
+The orchestrator measured the cached asset as **155 bytes of saved HTTP error body**, with no valid
+copy anywhere on disk; the same failure was reproduced independently by `smithingtemplateviewer`,
+`keybindbundles`, `moreoverlays`, `ironfurnaces` and `overloadedarmorbar`. Offline mode,
+`HORIZON_SDK_BASE` and SDK-cache repair do not help, and GitHub's release API is 404 campaign-wide.
+**This is an environment outage, not a defect in this slice.** Per instruction the game half is
+`blocked(in-game-green: launcher-sdk-assets)`: the harness is written and fail-capable, but no
+green gameplay result is claimed.
+
+**Re-check after the orchestrator's offline repair (same session).** The repaired
+`native/prebuilt/0a875da…-x86_64-unknown-linux-gnu-client/{runtime,api}` slices have valid stamps
+(677 files each, zero missing/mismatched/extra), but the launcher still refused a fresh
+`native-build` with the **verbatim** `error: The mod tools for the Nov 20 update were refused:
+missing SDK assets: runtime-x86_64-unknown-linux-gnu.tar.xz`
+(`../_shared/evidence/securitycraft/mossy-wall-launcher-build-final.log`). Offline mode,
+`HORIZON_LAUNCHER_LINUX_TOOLS`, `HORIZON_LAUNCHER_DEVELOPER_SDK`, a bare `native-build` without
+`--instance`, and reconstructing the tarball from the repaired slice were all refused; the probe
+was removed, leaving the shared cache in its repaired state. No game carrying the candidate was
+produced, so phase 31 and `SELFTEST=mossy-wall` remain unrun.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_mossy_cobblestone_wall` block/item → `minecraft:mossy_cobblestone_wall` conversion | **`blocked(in-game-green: launcher-sdk-assets)`** — unit-tested pair + written phase 31, not run in game |
+| `east`/`north`/south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **unit test** `converting_a_mossy_wall_copies_all_six_properties`; in-game assertion written, not run |
+| reverse conversion (reinforced → vanilla mossy wall) | **unit test** `a_mossy_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `mossy-wall-inventory.log` |
+| cobblestone wall and earlier pairs | **unchanged** — source and content untouched; their prior in-game evidence stands |
+| keypad chest | **`blocked(register_block_entity_renderers)`** — slice 10, unchanged |
+| cameras / mines / lasers | **not ported** — remaining gap list |
+
+### Deviations recorded by this slice
+
+1. **The held version is unchanged (0.2.21).** The slice's work is present in the tree and in a
+   deterministic candidate package, but without an in-game leg it is **not a version** and must not
+   be submitted or recorded as published 0.2.21 bytes.
+2. **The jar's mossy-wall recipe is not carried**, exactly as for the cobblestone wall: it needs
+   `securitycraft:reinforced_mossy_cobblestone`, a separate carried block; the reinforcer supplies
+   the converted block instead.
+3. **The state rides the position-keyed stash**, as in 0.2.15–0.2.21: simple reinforced blocks have
+   no block entity, so upstream's save→set→load-back is approximated by a stash that is not saved.
+4. **The west side is `none` in the written rig** (a fully enclosed wall has no clickable face),
+   the same harness choice recorded for the cobblestone wall.
+
+Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+### Changelog (NOT submitted; held)
+
+> The mossy cobblestone wall pair is implemented and verified offline: the jar's nine-way
+> multipart blockstate, four leaf meshes, item model and loot table, a tenth conversion pair
+> copying all six wall properties in canonical order, and the tool-gated block-scoped tool part
+> bound to both ids. **No version was made** — 0.2.21 stays delivered; the in-game leg is
+> `blocked(in-game-green: launcher-sdk-assets)` because the launcher's SDK runtime asset is a
+> saved HTTP error body campaign-wide. Re-run phase 31 and `SELFTEST=mossy-wall` when the asset is
+> restored, then bump the version normally.
+
+## Next slice
+
+**Family:** the **mossy cobblestone wall pair's in-game leg** (`reinforced_mossy_cobblestone_wall`
+→ `minecraft:mossy_cobblestone_wall`), *not* a new family: re-run the already-written fail-capable
+phase 31 once the launcher's `runtime-x86_64-unknown-linux-gnu.tar.xz` is restored. It is the
+sixth property-bearing wall pair in the gap line *"the whole reinforced-block family"*, tier
+**deep** in the same conversion shape; no renderer, block entity or hook kind. Gate first: confirm
+the launcher build prints `Compiling securitycraft (1 of 1)` before running the leg.
+
+**In-game assertion that would prove it:** place
+`minecraft:mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the solid-neighbour rig (west open for a clickable face), close any menu, convert with the
+carried reinforcer, and assert the reinforced id and all six values from parsed `ctl block`;
+`SELFTEST=mossy-wall` inverts `north` and must end `EXIT:1`. The cobblestone wall phase 30 and the
+earlier pairs must stay green in the same leg. Only after that green leg bump the version to 0.2.22
+and publish. If a *new* family is wanted instead, the next jar wall in the same gap line is the
+**mossy stone-brick wall pair** (`reinforced_mossy_stone_bricks`), gate its meshes for
+`builtin/entity` first.
+
+## Slice 23 — re-cut to `11cd443` and the mossy cobblestone wall in-game leg — 0.2.22
+
+**Slice.** The verbatim `## Next slice` above: *"the **mossy cobblestone wall pair's in-game leg**
+(`reinforced_mossy_cobblestone_wall` → `minecraft:mossy_cobblestone_wall`) … re-run the
+already-written fail-capable phase 31"*, gated on re-cutting to pin
+**`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged) and on the launcher
+printing `Compiling securitycraft (1 of 1)`. Class **content**, tier **deep**; the delivered shape is
+unchanged (no new content, code, renderer or hook kind) — the mossy pair's code and content are
+slice 22's, now proven in game at the new pin.
+
+**Red (before the re-cut).** `launcher-game.sh build securitycraft` at pin `0a875da` refused:
+"pins horizon `0a875da…`, the launcher's Nightly is `11cd443…`", **EXIT 5**, no compile
+(`../_shared/evidence/securitycraft/repin-11cd443/red-launcher-build-oldpin.log`). The runtime TDD red
+for the pair itself is slice 22's `mossy-wall-red.log` (85 passed / 2 failed); no rule changed here.
+
+**Re-cut.** `repin-port.sh securitycraft --bump none --print-diff` (dry-run), then `--apply`:
+`horizon` → `11cd443…`, SDK staged from `ports/_shared/sdk/11cd443/`, retired-pin caches removed
+(`repin-11cd443/repin-dryrun.log`, `repin-apply.log`). Version stayed 0.2.21 through the in-game leg;
+it was bumped to **0.2.22 only after the leg was green**, per slice 22's instruction.
+
+**Ladder** (all through `build-slot.sh`; `BUILD_LOCAL` unset, so test/lint/build forwarded to the
+remote runner — the logs say "forwarding … to the remote runner"; `fits` ran in a local lease with
+`HORIZON_SDK_BASE=…/sdk/11cd443/channel` exported, because the remote runner has no access to that
+channel and its `fits` answers the release-assets 404; game legs stayed local, `--offscreen`):
+
+| Check | Result |
+|---|---|
+| `cargo test --offline` | **87 passed**, 0 failed (`repin-11cd443/unit.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`repin-11cd443/lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (0.2.21 candidate) + `cmp` | byte-identical, `9551b375…7fcd` (`repin-11cd443/build1.log`, `build2.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd443…` | `0.2.21 (native-mod, format native-1/11cd443…/e59da909…)`, `11cd443 made for`, EXIT 0 (`repin-11cd443/check-fits-local.log`) |
+| Launcher build (0.2.21) | `Compiling securitycraft (1 of 1)`, `native-0a875da` refusal gone, `native-11cd443-05a0edc578b8 built`, EXIT 0 (`repin-11cd443/launcher-build.log`) |
+| In-game PASS (`tools/e2e.sh`, phases 1–31) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-default2.log`) |
+| `SELFTEST=mossy-wall` | **`EXIT:1`** at phase 31 (`securitycraft-e2e/e2e-11cd443-selftest-mossy-wall.log`) |
+| Package ×2 at 0.2.22 + `cmp` | byte-identical (`repin-11cd443/build-0222-{1,2}.log`) |
+| `check` + `fits` at 0.2.22 | `0.2.22 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`repin-11cd443/check-fits-0222.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, 87 tests (fresh `sdk-test.log`/`sdk-clippy.log`), EXIT 0 (`repin-11cd443/verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`repin-11cd443/check-recipe-types.log`) |
+| Launcher build (0.2.22) | `Compiling securitycraft (1 of 1)`, `native-11cd443-55170c846991 built`, EXIT 0 (`repin-11cd443/launcher-build-0222.log`) |
+
+Phase 31 quoted from `e2e-11cd443-default2.log`:
+
+```
+vanilla mossy wall before: minecraft:mossy_cobblestone_wall / minecraft:mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+mossy wall after the reinforcer: securitycraft:reinforced_mossy_cobblestone_wall / securitycraft:reinforced_mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-mossy-wall: a placed vanilla mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_mossy_cobblestone_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`, `west=none`)
+are read from the parsed `ctl block` state, and phase 30 (cobblestone wall) and every earlier phase
+stay green in the same leg. `SELFTEST=mossy-wall` inverts `north` and fails exactly there:
+"expected north NOT to be copied", `EXIT:1`.
+
+**Recorded capture incident (not a gameplay result).** The first default capture
+(`e2e-11cd443-default.log`) ended at phase 23 with no `EXIT:` line in all three captures (tee file,
+slot log, guard log) although the lease released `exit 0` and the live tail showed the PASS lines;
+the truncated file was deleted and the identical leg re-run unchanged as
+`e2e-11cd443-default2.log` (PASS + `EXIT:0`). The truncated slot capture is kept at
+`repin-11cd443/slot-default-truncated.log` (renamed out of the `e2e*.log` glob the checkers scan;
+the canonical PASS/FAIL copies for this slice live in `repin-11cd443/e2e-11cd443-*.log`). No screenshot leg: the claim is parsed `ctl block` state, and
+the run is `--offscreen` with no rendered assertion for this pair (phase 18's disguise screenshot is
+unchanged and green in the same leg).
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_mossy_cobblestone_wall` block/item → `minecraft:mossy_cobblestone_wall` conversion | **tested** — phase 31 (in-game at `11cd443`), inverted by `SELFTEST=mossy-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 31: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla mossy wall) | **unit test** `a_mossy_wall_pair_converts_both_ways` |
+| cobblestone wall phase 30 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+| package at pin `11cd443` | **tested** — launcher `Compiling securitycraft (1 of 1)` at both 0.2.21 and 0.2.22; `fits` = `made for` |
+
+**Package.** `securitycraft.hmod`, **0.2.22**, **163,738 B**, SHA-256
+`5fc2ba093c65df6a84507477706e741ea1e9cfe68a58761e35e66ed8c135b546`, **235 entries**, no packed
+`Cargo.lock`. Supersedes the held 0.2.21 candidate (`9372442c…c889`, unverified) and the delivered
+0.2.21 (`d5dec814…a306`): the bytes differ by the pin identity, the version string, and slice 22's
+mossy-wall content/code now proven in game.
+
+### Changelog (0.2.22)
+
+> Re-cut to Horizon `11cd443` / mixins `e59da909` and proven in game at that pin: the mossy
+> cobblestone wall pair's phase 31 now runs green — a placed
+> `minecraft:mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> converts to `securitycraft:reinforced_mossy_cobblestone_wall` with all six properties copied
+> (parsed `ctl block`), inverted by `SELFTEST=mossy-wall`; the cobblestone wall phase 30 and all
+> earlier phases stay green in the same leg. The launcher build prints
+> `Compiling securitycraft (1 of 1)`. Version 0.2.22.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
+
+## Next slice
+
+**Family:** the **mossy stone-brick wall pair** (`reinforced_mossy_stone_bricks` →
+`minecraft:mossy_stone_brick_wall`), the next jar wall in the same gap line *"the whole
+reinforced-block family"* (slice 22's `## Next slice`, now reachable after the mossy cobblestone
+leg). Tier **deep** in the same conversion shape; no renderer, block entity or hook kind expected.
+Gate first: inventory the jar's mossy stone-brick wall meshes, confirm zero `builtin/entity`,
+parents resolving to the carried wall template chain, and the 26.3 six-property schema, stopping
+with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place
+`minecraft:mossy_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face), convert with the carried
+reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
+`ctl block`; a new `SELFTEST` value must invert one property (e.g. `north`) and end `EXIT:1`. The
+mossy cobblestone wall phase 31 and the earlier pairs must stay green in the same leg.

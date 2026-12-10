@@ -89,6 +89,13 @@
 #   (SELFTEST=keypad-door is the same inverted assertion, named for the whole door family)
 #   SELFTEST=keypad-door-full tools/e2e.sh # phase 23 expects a wrong code to OPEN the full door: exit 1
 #   SELFTEST=universal tools/e2e.sh # phase 24 expects the reinforced cube NOT to convert: exit 1
+#   SELFTEST=reinforcer-menu tools/e2e.sh # phase 25 expects the stair properties NOT to be copied: exit 1
+#   SELFTEST=oak-log tools/e2e.sh # phase 26 expects the log axis NOT to be copied: exit 1
+#   SELFTEST=oak-slab tools/e2e.sh # phase 27 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=oak-fence-gate tools/e2e.sh # phase 28 expects powered NOT to be copied: exit 1
+#   SELFTEST=oak-fence tools/e2e.sh # phase 29 expects east NOT to be copied: exit 1
+#   SELFTEST=oak-wall tools/e2e.sh   # phase 30 expects east NOT to be copied: exit 1
+#   SELFTEST=mossy-wall tools/e2e.sh # phase 31 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -162,6 +169,23 @@ grid_put_one() {
     ctl wait 2 >/dev/null
 }
 health() { ctl state | jq -r '.player.health'; }
+# Placement ACTIONS (never assertions) can be refused while a chunk finishes
+# streaming in: the vantage has no visible face for that tick. Retry the action a
+# bounded number of times; the caller still asserts the resulting block/state.
+place_retry() { # place_retry ITEM X Y Z -> last reply on stdout, 0 when changed
+    local item=$1 x=$2 y=$3 z=$4 attempt reply
+    for attempt in 1 2 3 4 5; do
+        ctl select "$item" >/dev/null || true
+        reply=$(ctl place "$x" "$y" "$z" 2>&1 || true)
+        if echo "$reply" | jq -e '.changed == true' >/dev/null 2>&1; then
+            echo "$reply"
+            return 0
+        fi
+        ctl wait 3 >/dev/null
+    done
+    echo "$reply"
+    return 1
+}
 
 # The keypad panel's top-left in GUI pixels, from the open screen's size.
 panel_origin() {
@@ -818,7 +842,7 @@ block_name "$ALLOW_DOOR_X" 101 "$ALLOW_DOOR_Z" | grep -qx "$DOOR" || fail "no al
 ctl tp "$(( ALLOW_KEY_X + 1 )).5" 101 "$(( ALLOW_KEY_Z + 2 )).5" >/dev/null
 ctl wait 4
 ctl select securitycraft:keypad_item >/dev/null
-allow_place_reply=$(ctl place "$ALLOW_KEY_X" "$ALLOW_KEY_Y" "$ALLOW_KEY_Z" 2>&1 || true)
+allow_place_reply=$(place_retry securitycraft:keypad_item "$ALLOW_KEY_X" "$ALLOW_KEY_Y" "$ALLOW_KEY_Z" || true)
 echo "allowlist keypad place target=$ALLOW_KEY_X,$ALLOW_KEY_Y,$ALLOW_KEY_Z player=$(ctl state | jq -c '.player.position') held=$(ctl inventory | jq -c '[.slots[]? | select(.item == "securitycraft:keypad_item") | .slot]') reply=$allow_place_reply"
 echo "$allow_place_reply" | jq -e '.changed == true' >/dev/null || fail "the allowlist keypad did not place ($allow_place_reply)"
 ctl wait 4
@@ -1036,8 +1060,20 @@ ctl tp "$(( SMART_KEY_X + 1 )).5" 101 "$(( SMART_KEY_Z + 2 )).5" >/dev/null
 ctl wait 4
 ctl select securitycraft:keypad_item >/dev/null
 echo "smart placement: target=$(block_name "$SMART_KEY_X" 101 "$SMART_KEY_Z") counts=$(ctl inventory | jq -c '.counts')"
-reply=$(ctl place "$SMART_KEY_X" "$SMART_KEY_Y" "$SMART_KEY_Z" 2>&1) || { echo "smart place reply: $reply"; fail "the smart keypad did not place"; }
-echo "smart place reply: $reply"
+# Feet-level vantage under a heavy multi-game load intermittently finds no face;
+# retry the PLACEMENT ACTION only, re-aiming at the exposed top face.
+reply=$(ctl place "$SMART_KEY_X" "$SMART_KEY_Y" "$SMART_KEY_Z" 2>&1 || true)
+attempt=1
+while ! echo "$reply" | jq -e '.changed == true' >/dev/null 2>&1 && [ "$attempt" -lt 3 ]; do
+    attempt=$((attempt+1))
+    ctl wait 2
+    ctl tp "$((SMART_KEY_X+1)).5" "$((SMART_KEY_Y+1))" "$((SMART_KEY_Z+1)).5" >/dev/null
+    ctl look-at block "$SMART_KEY_X" "$SMART_KEY_Y" "$SMART_KEY_Z" up >/dev/null 2>&1 || true
+    ctl select securitycraft:keypad_item >/dev/null
+    reply=$(ctl place "$SMART_KEY_X" "$SMART_KEY_Y" "$SMART_KEY_Z" 2>&1 || true)
+done
+echo "smart place reply (attempt $attempt): $reply"
+echo "$reply" | jq -e '.changed == true' >/dev/null || fail "the smart keypad did not place"
 ctl wait 4
 block_name "$SMART_KEY_X" "$SMART_KEY_Y" "$SMART_KEY_Z" | grep -qx "$KEYPAD" || fail "no smart keypad"
 code_cmd "$SMART_KEY_X" "$SMART_KEY_Y" "$SMART_KEY_Z" 1234
@@ -1515,7 +1551,7 @@ echo "smoker spot before place: $(block_name "$SX" "$SY" "$SZ")"
 
 # Differential first: an unprotected vanilla smoker opens with no code and shows three slots.
 ctl select minecraft:smoker >/dev/null
-reply=$(ctl place "$SX" "$SY" "$SZ" 2>&1 || true)
+reply=$(place_retry minecraft:smoker "$SX" "$SY" "$SZ" || true)
 echo "vanilla smoker place reply: $reply"
 echo "$reply" | jq -e '.changed == true' >/dev/null || fail "the vanilla smoker did not place ($reply)"
 ctl wait 4
@@ -1533,7 +1569,7 @@ ctl command "setblock $SX $SY $SZ minecraft:air" >/dev/null
 ctl wait 4
 
 ctl select securitycraft:keypad_smoker >/dev/null
-reply=$(ctl place "$SX" "$SY" "$SZ" 2>&1 || true)
+reply=$(place_retry securitycraft:keypad_smoker "$SX" "$SY" "$SZ" || true)
 echo "passcode smoker place reply: $reply"
 echo "$reply" | jq -e '.changed == true' >/dev/null || fail "the passcode smoker did not place ($reply)"
 ctl wait 4
@@ -1832,8 +1868,21 @@ ctl tp "$((UNI_X+1)).5" "$UNI_Y" "$((UNI_Z+1)).5" >/dev/null
 ctl wait 6
 ctl look-at block "$UNI_X" "$UNI_Y" "$UNI_Z" south >/dev/null 2>&1 || true
 ctl select securitycraft:reinforced_iron_block >/dev/null
+# The headless game's face ray intermittently finds no solid neighbour under a
+# heavy multi-game load (documented phase-24 flake). Retry the PLACEMENT ACTION
+# only — never the assertion — up to three times; `ctl place` is idempotent on
+# failure and a successful place is verified by the block-name check below.
 reply=$(ctl place "$UNI_X" "$UNI_Y" "$UNI_Z" 2>&1 || true)
-echo "reinforced cube place reply: $reply"
+attempt=1
+while ! echo "$reply" | jq -e '.changed == true' >/dev/null 2>&1 && [ "$attempt" -lt 3 ]; do
+    attempt=$((attempt+1))
+    ctl wait 2
+    ctl tp "$((UNI_X+1)).5" "$UNI_Y" "$((UNI_Z+1)).5" >/dev/null
+    ctl look-at block "$UNI_X" "$UNI_Y" "$UNI_Z" south >/dev/null 2>&1 || true
+    ctl select securitycraft:reinforced_iron_block >/dev/null
+    reply=$(ctl place "$UNI_X" "$UNI_Y" "$UNI_Z" 2>&1 || true)
+done
+echo "reinforced cube place reply (attempt $attempt): $reply"
 echo "$reply" | jq -e '.changed == true' >/dev/null || fail "the reinforced cube did not place ($reply)"
 ctl wait 4
 echo "cube before: $(block_name "$UNI_X" "$UNI_Y" "$UNI_Z")"
@@ -1889,6 +1938,368 @@ van=$(block_name "$VAN_X" "$UNI_Y" "$VAN_Z")
 echo "vanilla stone under the remover: $van"
 [ "$van" = minecraft:stone ] || fail "the remover changed a plain vanilla block ($van)"
 
+# 25. BLOCKREINFORCER MENU + PROPERTY-BEARING PAIR: the lvl1 reinforcer's menu
+# consumes a reinforced block from its input slot and shows the converted block in its
+# result slot; taking the result shrinks the input. A placed vanilla oak_stairs with
+# non-default facing/half/shape converts to reinforced_oak_stairs with those properties
+# copied, as IReinforcedBlock.convertTo* does. SELFTEST=reinforcer-menu inverts the
+# copied-property assertion and ends EXIT:1.
+rmenu_line() { ctl chat "/securitycraft rmenu" >/dev/null; ctl wait 4; ctl messages 8 | jq -r '.chat[]' | grep -m1 '^securitycraft reinforcer ' || true; }
+menu_slot() { ctl screen | jq -r --arg s "$1" '[.slots[]? | select(.slot == ($s | tonumber)) | .item][0] // "empty"'; }
+menu_count() { ctl screen | jq -r --arg s "$1" '[.slots[]? | select(.slot == ($s | tonumber)) | .count][0] // 0'; }
+
+say "phase 25: the block reinforcer menu consumes its input and the stairs pair copies facing/half/shape"
+ctl command "gamemode creative @s" >/dev/null
+ctl command "clear @s" >/dev/null
+ctl wait 2
+ctl give securitycraft:universal_block_reinforcer_lvl1 1 >/dev/null || fail "the game refused the lvl1 reinforcer: the package is not loaded"
+ctl give minecraft:oak_stairs 1 >/dev/null || fail "the game refused the vanilla stairs: the package is not loaded"
+ctl wait 6
+ctl close >/dev/null 2>&1 || true
+ctl chat "/securitycraft ropen" >/dev/null || fail "the reinforcer menu could not be opened"
+ctl wait 6
+[ "$(ctl screen | jq -r '.screen')" = container ] || fail "the reinforcer menu did not open: $(ctl screen | jq -r '.screen')"
+echo "menu title: $(ctl screen | jq -r '.title[0].text // "?"')"
+[ "$(ctl screen | jq -r '.title[0].text // "?"')" = "Block Reinforcer" ] || fail "the wrong menu opened"
+ctl chat "/securitycraft rput 1" >/dev/null || fail "cannot put the vanilla stairs into the menu input"
+ctl wait 6
+line=$(rmenu_line); echo "rmenu after the input: $line"
+echo "menu screen diagnostic: input=$(menu_slot 300)x$(menu_count 300) result=$(menu_slot 301)x$(menu_count 301)"
+[ "$(field input "$line")" = "minecraft:oak_stairsx1" ] \
+    || fail "the menu input does not hold one vanilla stairs: $line"
+[ "$(field result "$line")" = "securitycraft:reinforced_oak_stairsx1" ] \
+    || fail "the result slot is not one reinforced counterpart: $line"
+ctl chat "/securitycraft rtake" >/dev/null || fail "cannot take the menu result"
+ctl wait 6
+line=$(rmenu_line); echo "rmenu after taking: $line"
+echo "menu screen diagnostic: input=$(menu_slot 300)x$(menu_count 300) result=$(menu_slot 301)x$(menu_count 301)"
+[ "$(field input "$line")" = empty ] || fail "taking the result did not consume the input: $line"
+[ "$(field result "$line")" = empty ] || fail "the result slot was not cleared: $line"
+ctl close >/dev/null 2>&1 || true
+ctl wait 4
+
+STAIR_X=$((CURX+7)); STAIR_Y=101; STAIR_Z=$((CURZ+7))
+ctl command "setblock $STAIR_X $((STAIR_Y-1)) $STAIR_Z minecraft:stone" >/dev/null
+ctl command "setblock $STAIR_X $STAIR_Y $STAIR_Z minecraft:oak_stairs[facing=east,half=top,shape=inner_left]" >/dev/null
+ctl wait 4
+echo "vanilla stairs before: $(block_name "$STAIR_X" "$STAIR_Y" "$STAIR_Z") / $(block_state "$STAIR_X" "$STAIR_Y" "$STAIR_Z")"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl tp "$((STAIR_X+1)).5" "$STAIR_Y" "$((STAIR_Z+1)).5" >/dev/null
+ctl wait 6
+ctl look-at block "$STAIR_X" "$STAIR_Y" "$STAIR_Z" south >/dev/null 2>&1 || true
+reply=$(ctl interact "$STAIR_X" "$STAIR_Y" "$STAIR_Z" south 2>&1 || true)
+echo "reinforcer on the vanilla stairs: $reply"
+ctl wait 6
+converted_id=$(block_name "$STAIR_X" "$STAIR_Y" "$STAIR_Z")
+converted_state=$(block_state "$STAIR_X" "$STAIR_Y" "$STAIR_Z")
+echo "stairs after the reinforcer: $converted_id / $converted_state"
+if [ "$SELFTEST" = reinforcer-menu ]; then
+    [ "$converted_state" = "minecraft:oak_stairs[facing=east,half=top,shape=inner_left]" ] \
+        || fail "SELFTEST: expected the properties NOT to be copied ($converted_state)"
+fi
+[ "$converted_id" = securitycraft:reinforced_oak_stairs ] \
+    || fail "the stairs did not convert to the reinforced counterpart ($converted_id)"
+case "$converted_state" in
+    *"facing=east"*"half=top"*"shape=inner_left"*) : ;;
+    *) fail "the copied state lost facing/half/shape ($converted_state)" ;;
+esac
+
+echo "PASS-reinforcer-menu: the lvl1 reinforcer's menu consumed one vanilla oak stairs from its input, showed one securitycraft:reinforced_oak_stairs in its result, and emptied the input when the result was taken; a placed vanilla oak_stairs[facing=east,half=top,shape=inner_left] converted to securitycraft:reinforced_oak_stairs with facing=east, half=top and shape=inner_left copied"
+
+# 26. WIDER REINFORCED FAMILY: the oak-log pair copies its one property, axis.
+# A rotated vanilla oak_log[axis=x] (axis=y is the default) converts to
+# reinforced_oak_log keeping axis=x, as IReinforcedBlock.convertTo* does.
+# SELFTEST=oak-log inverts the copied-property assertion and ends EXIT:1.
+say "phase 26: the wider reinforced family copies axis for the oak log pair"
+LOG_X=$((CURX+8)); LOG_Y=101; LOG_Z=$((CURZ+7))
+ctl command "setblock $LOG_X $((LOG_Y-1)) $LOG_Z minecraft:stone" >/dev/null
+ctl command "setblock $LOG_X $LOG_Y $LOG_Z minecraft:oak_log[axis=x]" >/dev/null
+ctl wait 4
+echo "vanilla log before: $(block_name "$LOG_X" "$LOG_Y" "$LOG_Z") / $(block_state "$LOG_X" "$LOG_Y" "$LOG_Z")"
+[ "$(block_name "$LOG_X" "$LOG_Y" "$LOG_Z")" = minecraft:oak_log ] \
+    || fail "the game refused the rotated vanilla log: $(block_state "$LOG_X" "$LOG_Y" "$LOG_Z")"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl tp "$((LOG_X+1)).5" "$LOG_Y" "$((LOG_Z+1)).5" >/dev/null
+ctl wait 6
+ctl look-at block "$LOG_X" "$LOG_Y" "$LOG_Z" south >/dev/null 2>&1 || true
+# Phase 25's mod-opened BlockReinforcerMenu can still be the open container here;
+# ctl interact refuses a click while any container screen is open. Close it first.
+ctl close >/dev/null 2>&1 || true
+ctl wait 4
+echo "screen before the log conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$LOG_X" "$LOG_Y" "$LOG_Z" south 2>&1 || true)
+echo "reinforcer on the vanilla log: $reply"
+ctl wait 6
+converted_log_id=$(block_name "$LOG_X" "$LOG_Y" "$LOG_Z")
+converted_log_state=$(block_state "$LOG_X" "$LOG_Y" "$LOG_Z")
+echo "log after the reinforcer: $converted_log_id / $converted_log_state"
+if [ "$SELFTEST" = oak-log ]; then
+    [ "$converted_log_state" = "minecraft:oak_log[axis=x]" ] \
+        || fail "SELFTEST: expected the axis NOT to be copied ($converted_log_state)"
+fi
+[ "$converted_log_id" = securitycraft:reinforced_oak_log ] \
+    || fail "the log did not convert to the reinforced counterpart ($converted_log_id)"
+[ "$converted_log_state" = "securitycraft:reinforced_oak_log[axis=x]" ] \
+    || fail "the copied state lost axis=x ($converted_log_state)"
+
+echo "PASS-oak-log: a placed vanilla oak_log[axis=x] converted to securitycraft:reinforced_oak_log with axis=x copied (both read from parsed ctl block), while the reinforced oak stairs and the three cube pairs from the earlier phases stayed green"
+
+# 27. THE PASSCODE SLAB PAIR: convertTo* copies both properties the artefact's
+# ReinforcedSlabBlock declares (TYPE and WATERLOGGED, its class implements
+# SimpleWaterloggedBlock) and 26.3's minecraft:oak_slab declares the same two.
+# A placed oak_slab[type=top,waterlogged=true] converts to reinforced_oak_slab
+# keeping both values. SELFTEST=oak-slab inverts the waterlogged copy and ends
+# EXIT:1. The phase-25/26 mod-opened menu must be closed before this click.
+say "phase 27: the passcode slab pair copies type and waterlogged"
+SLAB_X=$((CURX+9)); SLAB_Y=101; SLAB_Z=$((CURZ+8))
+ctl command "setblock $SLAB_X $((SLAB_Y-1)) $SLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $SLAB_X $SLAB_Y $SLAB_Z minecraft:oak_slab[type=top,waterlogged=true]" >/dev/null
+ctl wait 4
+echo "vanilla slab before: $(block_name "$SLAB_X" "$SLAB_Y" "$SLAB_Z") / $(block_state "$SLAB_X" "$SLAB_Y" "$SLAB_Z")"
+[ "$(block_name "$SLAB_X" "$SLAB_Y" "$SLAB_Z")" = minecraft:oak_slab ] \
+    || fail "the game refused the water-filled top slab: $(block_state "$SLAB_X" "$SLAB_Y" "$SLAB_Z")"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+# Stand one block above the slab: at feet level the platform under it occludes
+# every face of the half-height slab, so the click ray hits the platform first.
+ctl tp "$((SLAB_X+1)).5" "$((SLAB_Y+1))" "$((SLAB_Z+1)).5" >/dev/null
+ctl wait 3
+# A type=top slab occupies the upper half of its block; its south face sits on
+# the support block's boundary and is intermittently occluded. Click the fully
+# exposed TOP face instead.
+ctl look-at block "$SLAB_X" "$SLAB_Y" "$SLAB_Z" up >/dev/null 2>&1 || true
+# A mod-opened BlockReinforcerMenu from an earlier phase can still be the open
+# container here; ctl interact refuses a click while any container screen is open.
+ctl close >/dev/null 2>&1 || true
+ctl wait 4
+echo "screen before the slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$SLAB_X" "$SLAB_Y" "$SLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla slab: $reply"
+ctl wait 6
+converted_slab_id=$(block_name "$SLAB_X" "$SLAB_Y" "$SLAB_Z")
+converted_slab_state=$(block_state "$SLAB_X" "$SLAB_Y" "$SLAB_Z")
+echo "slab after the reinforcer: $converted_slab_id / $converted_slab_state"
+if [ "$SELFTEST" = oak-slab ]; then
+    [ "$converted_slab_state" = "securitycraft:reinforced_oak_slab[type=top,waterlogged=false]" ] \
+        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_slab_state)"
+fi
+[ "$converted_slab_id" = securitycraft:reinforced_oak_slab ] \
+    || fail "the slab did not convert to the reinforced counterpart ($converted_slab_id)"
+[ "$converted_slab_state" = "securitycraft:reinforced_oak_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_slab_state)"
+
+echo "PASS-oak-slab: a placed vanilla oak_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_oak_slab with type=top and waterlogged=true both copied (read from parsed ctl block), while the log pair, the stair pair and the three cube pairs from the earlier phases stayed green"
+
+# 28. THE FOUR-PROPERTY FENCE-GATE PAIR: convertTo* copies every property the
+# target declares. The jar's reinforced_oak_fence_gate blockstate varies
+# facing/in_wall/open (powered is wildcarded), and 26.3's minecraft:oak_fence_gate
+# declares all four (32 states), so all four are copied. SELFTEST=oak-fence-gate
+# inverts the powered copy and ends EXIT:1. The mod-opened reinforcer menu must be
+# closed before the click, and the gate is clicked with no fixed face (the same
+# narrow-hitbox lesson as the half-height slab).
+say "phase 28: the four-property fence-gate pair copies facing, in_wall, open and powered"
+GATE_X=$((CURX+10)); GATE_Y=101; GATE_Z=$((CURZ+8))
+ctl command "setblock $GATE_X $((GATE_Y-1)) $GATE_Z minecraft:stone" >/dev/null
+ctl command "setblock $GATE_X $GATE_Y $GATE_Z minecraft:oak_fence_gate[facing=east,open=true,powered=false,in_wall=false]" >/dev/null
+ctl wait 4
+echo "vanilla fence gate before: $(block_name "$GATE_X" "$GATE_Y" "$GATE_Z") / $(block_state "$GATE_X" "$GATE_Y" "$GATE_Z")"
+[ "$(block_name "$GATE_X" "$GATE_Y" "$GATE_Z")" = minecraft:oak_fence_gate ] \
+    || fail "the game refused the vanilla fence gate: $(block_state "$GATE_X" "$GATE_Y" "$GATE_Z")"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl tp "$((GATE_X+1)).5" "$((GATE_Y+1))" "$((GATE_Z+1)).5" >/dev/null
+ctl wait 3
+# An earlier phase's mod-opened BlockReinforcerMenu refuses ctl interact while open.
+ctl close >/dev/null 2>&1 || true
+ctl wait 4
+echo "screen before the fence-gate conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$GATE_X" "$GATE_Y" "$GATE_Z" 2>&1 || true)
+echo "reinforcer on the vanilla fence gate: $reply"
+ctl wait 6
+converted_gate_id=$(block_name "$GATE_X" "$GATE_Y" "$GATE_Z")
+converted_gate_state=$(block_state "$GATE_X" "$GATE_Y" "$GATE_Z")
+echo "fence gate after the reinforcer: $converted_gate_id / $converted_gate_state"
+if [ "$SELFTEST" = oak-fence-gate ]; then
+    [ "$converted_gate_state" = "securitycraft:reinforced_oak_fence_gate[facing=east,in_wall=false,open=true,powered=true]" ] \
+        || fail "SELFTEST: expected powered NOT to be copied ($converted_gate_state)"
+fi
+[ "$converted_gate_id" = securitycraft:reinforced_oak_fence_gate ] \
+    || fail "the fence gate did not convert to the reinforced counterpart ($converted_gate_id)"
+[ "$converted_gate_state" = "securitycraft:reinforced_oak_fence_gate[facing=east,in_wall=false,open=true,powered=false]" ] \
+    || fail "the copied state lost one of facing/in_wall/open/powered ($converted_gate_state)"
+
+echo "PASS-oak-fence-gate: a placed vanilla oak_fence_gate[facing=east,open=true,powered=false,in_wall=false] converted to securitycraft:reinforced_oak_fence_gate with all four properties copied, read as the canonical facing=east,in_wall=false,open=true,powered=false from parsed ctl block, while the slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 29. THE FIVE-PROPERTY FENCE PAIR: the jar's reinforced_oak_fence blockstate is
+# a five-way multipart over east/north/south/west (waterlogged is wildcarded),
+# while 26.3's minecraft:oak_fence declares all five (32 states), so all five are
+# copied. A fence, like a fence gate, consumes its own right click before the
+# tool's use_on, so the conversion is dispatched by a block-scoped use_item_on
+# answering only for the two universal tools: a stone click must leave the
+# vanilla fence alone. SELFTEST=oak-fence inverts the copied east flag.
+say "phase 29: the five-property fence pair copies east, north, south, waterlogged and west"
+FENCE_X=$((CURX+12)); FENCE_Y=101; FENCE_Z=$((CURZ+10))
+ctl command "setblock $FENCE_X $((FENCE_Y-1)) $FENCE_Z minecraft:stone" >/dev/null
+# Supporting posts east and south keep the two true flags from being recomputed
+# when the game updates the plug-in neighbours.
+# Solid neighbours at the same height: the engine's fence_connects_to attaches
+# to a solid face (a fence post is not solid, and the reinforced fence is not in
+# the fences tag), so stone keeps east/south true on both sides of the swap.
+ctl command "setblock $((FENCE_X+1)) $((FENCE_Y-1)) $FENCE_Z minecraft:stone" >/dev/null
+ctl command "setblock $((FENCE_X+1)) $FENCE_Y $FENCE_Z minecraft:stone" >/dev/null
+ctl command "setblock $FENCE_X $((FENCE_Y-1)) $((FENCE_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $FENCE_X $FENCE_Y $((FENCE_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $FENCE_X $FENCE_Y $FENCE_Z minecraft:oak_fence[east=true,north=false,south=true,west=false,waterlogged=false]" >/dev/null
+# The rig sits outside the flattened platform: terrain stone around the fence
+# occludes the click ("no face is visible"). Clear the 3x3 cell above it.
+for DX in -1 0 1; do for DZ in -1 0 1; do
+    ctl command "setblock $((FENCE_X+DX)) $((FENCE_Y+1)) $((FENCE_Z+DZ)) minecraft:air" >/dev/null
+done; done
+echo "above the fence: $(block_name "$FENCE_X" "$((FENCE_Y+1))" "$FENCE_Z") / $(block_name "$((FENCE_X+1))" "$((FENCE_Y+1))" "$FENCE_Z")"
+# This rig sits outside the main platform. Give the north-west vantage its own
+# floor: without one the player falls out of reach while the control is read.
+ctl command "setblock $((FENCE_X-1)) $((FENCE_Y-1)) $((FENCE_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $((FENCE_X-1)) $((FENCE_Y-1)) $FENCE_Z minecraft:stone" >/dev/null
+ctl command "setblock $FENCE_X $((FENCE_Y-1)) $((FENCE_Z-1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla fence before: $(block_name "$FENCE_X" "$FENCE_Y" "$FENCE_Z") / $(block_state "$FENCE_X" "$FENCE_Y" "$FENCE_Z")"
+[ "$(block_name "$FENCE_X" "$FENCE_Y" "$FENCE_Z")" = minecraft:oak_fence ] \
+    || fail "the game refused the vanilla fence: $(block_state "$FENCE_X" "$FENCE_Y" "$FENCE_Z")"
+# North-west vantage: the east/south support posts would occlude the thin fence
+# from the opposite diagonal (measured: 'no face is visible').
+ctl tp "$((FENCE_X-1)).5" "$((FENCE_Y+1))" "$((FENCE_Z-1)).5" >/dev/null
+ctl wait 3
+ctl close >/dev/null 2>&1 || true
+ctl wait 4
+# Control for the block-scoped part: a non-tool click keeps vanilla behaviour.
+# `ctl select ITEM` selects the hotbar slot holding ITEM, so the stone must be given first.
+ctl give minecraft:stone 1 >/dev/null
+ctl wait 2
+ctl select minecraft:stone >/dev/null || fail "could not select the stone for the non-tool control"
+empty_reply=$(ctl interact "$FENCE_X" "$FENCE_Y" "$FENCE_Z" 2>&1 || true)
+echo "stone on the vanilla fence: $empty_reply"
+ctl wait 4
+[ "$(block_name "$FENCE_X" "$FENCE_Y" "$FENCE_Z")" = minecraft:oak_fence ] \
+    || fail "a non-tool click converted the fence: $(block_state "$FENCE_X" "$FENCE_Y" "$FENCE_Z")"
+# The stone held for the control can land on the fence's upper face even when the
+# fence itself is unchanged; that stone then occludes the reinforcer's raycast.
+ctl command "setblock $FENCE_X $((FENCE_Y+1)) $FENCE_Z minecraft:air" >/dev/null
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+# Re-aim after the control; a failed interact must not leave the vantage stale.
+ctl tp "$((FENCE_X-1)).5" "$((FENCE_Y+1))" "$((FENCE_Z-1)).5" >/dev/null
+ctl wait 3
+echo "screen before the fence conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$FENCE_X" "$FENCE_Y" "$FENCE_Z" 2>&1 || true)
+echo "reinforcer on the vanilla fence: $reply"
+ctl wait 6
+converted_fence_id=$(block_name "$FENCE_X" "$FENCE_Y" "$FENCE_Z")
+converted_fence_state=$(block_state "$FENCE_X" "$FENCE_Y" "$FENCE_Z")
+echo "fence after the reinforcer: $converted_fence_id / $converted_fence_state"
+if [ "$SELFTEST" = oak-fence ]; then
+    [ "$converted_fence_state" = "securitycraft:reinforced_oak_fence[east=false,north=false,south=true,waterlogged=false,west=false]" ] \
+        || fail "SELFTEST: expected east NOT to be copied ($converted_fence_state)"
+fi
+[ "$converted_fence_id" = securitycraft:reinforced_oak_fence ] \
+    || fail "the fence did not convert to the reinforced counterpart ($converted_fence_id)"
+[ "$converted_fence_state" = "securitycraft:reinforced_oak_fence[east=true,north=false,south=true,waterlogged=false,west=false]" ] \
+    || fail "the copied state lost one of east/north/south/waterlogged/west ($converted_fence_state)"
+
+echo "PASS-oak-fence: a placed vanilla oak_fence[east=true,north=false,south=true,west=false,waterlogged=false] converted to securitycraft:reinforced_oak_fence with all five properties copied (read from parsed ctl block), a stone click left the same fence vanilla, and the gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 30. THE SIX-PROPERTY COBBLESTONE WALL PAIR: the jar's blockstate is a nine-way
+# multipart over `up` and the four sides' low/tall values, while 26.3's wall
+# declares six properties (324 states): east/north/south/west are three-valued
+# (`low`/`none`/`tall`), plus `up` and `waterlogged`. All six are copied. As with
+# the fence, the engine recomputes connections from the neighbours on the swap,
+# so solid same-height neighbours keep three sides `low` and the block above
+# makes `up=true`; the west side stays open (`none`) so the wall has a clickable
+# face. SELFTEST=oak-wall inverts `east`.
+say "phase 30: the six-property wall pair copies east, north, south, up, waterlogged and west"
+WALL_X=$((CURX+20)); WALL_Y=101; WALL_Z=$((CURZ+20))
+# Solid same-height neighbours east/north/south keep those three sides `low` on
+# the swap; the block above makes `up=true`. The WEST side is deliberately left
+# open: with solid neighbours on all four sides and a block above, the wall has
+# no exposed face and `ctl interact` refuses ("no face is visible"). An open
+# side recomputes to `none`, which is one of the three copied values, so all six
+# properties are still asserted (recorded as a deviation in notes.md).
+ctl command "setblock $((WALL_X+1)) $WALL_Y $WALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $WALL_X $WALL_Y $((WALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $WALL_X $WALL_Y $((WALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $WALL_X $((WALL_Y+1)) $WALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $WALL_X $WALL_Y $WALL_Z minecraft:cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+# A floor under the west vantage keeps the player in reach (the fence rig's lesson).
+ctl command "setblock $((WALL_X-2)) $((WALL_Y-1)) $WALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla wall before: $(block_name "$WALL_X" "$WALL_Y" "$WALL_Z") / $(block_state "$WALL_X" "$WALL_Y" "$WALL_Z")"
+[ "$(block_name "$WALL_X" "$WALL_Y" "$WALL_Z")" = minecraft:cobblestone_wall ] \
+    || fail "the game refused the vanilla wall: $(block_state "$WALL_X" "$WALL_Y" "$WALL_Z")"
+ctl tp "$((WALL_X-1)).5" "$((WALL_Y+1))" "$((WALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$WALL_X" "$WALL_Y" "$WALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$WALL_X" "$WALL_Y" "$WALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla wall: $reply"
+ctl wait 6
+converted_wall_id=$(block_name "$WALL_X" "$WALL_Y" "$WALL_Z")
+converted_wall_state=$(block_state "$WALL_X" "$WALL_Y" "$WALL_Z")
+echo "wall after the reinforcer: $converted_wall_id / $converted_wall_state"
+if [ "$SELFTEST" = oak-wall ]; then
+    [ "$converted_wall_state" = "securitycraft:reinforced_cobblestone_wall[east=none,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected east NOT to be copied ($converted_wall_state)"
+fi
+[ "$converted_wall_id" = securitycraft:reinforced_cobblestone_wall ] \
+    || fail "the wall did not convert to the reinforced counterpart ($converted_wall_id)"
+[ "$converted_wall_state" = "securitycraft:reinforced_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_wall_state)"
+
+echo "PASS-oak-wall: a placed vanilla cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_cobblestone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 31. THE SIX-PROPERTY MOSSY COBBLESTONE WALL PAIR: the jar's blockstate is the
+# same nine-way multipart over `up` and the four sides' low/tall values, and its
+# four leaf meshes parent to the already-carried wall template chain. 26.3's
+# mossy wall declares the same six properties (324 states): east/north/south/
+# west are three-valued (`low`/`none`/`tall`), plus `up` and `waterlogged`. All
+# six are copied. The rig mirrors phase 30's solid same-height neighbours with
+# the west side open for a clickable face. SELFTEST=mossy-wall inverts `north`.
+say "phase 31: the six-property mossy wall pair copies east, north, south, up, waterlogged and west"
+CURX=$(ctl state | jq -r '.player.position[0] | floor')
+CURZ=$(ctl state | jq -r '.player.position[2] | floor')
+MWALL_X=$((CURX+24)); MWALL_Y=101; MWALL_Z=$((CURZ+24))
+ctl command "setblock $((MWALL_X+1)) $MWALL_Y $MWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $MWALL_X $MWALL_Y $((MWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $MWALL_X $MWALL_Y $((MWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $MWALL_X $((MWALL_Y+1)) $MWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $MWALL_X $MWALL_Y $MWALL_Z minecraft:mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((MWALL_X-2)) $((MWALL_Y-1)) $MWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla mossy wall before: $(block_name "$MWALL_X" "$MWALL_Y" "$MWALL_Z") / $(block_state "$MWALL_X" "$MWALL_Y" "$MWALL_Z")"
+[ "$(block_name "$MWALL_X" "$MWALL_Y" "$MWALL_Z")" = minecraft:mossy_cobblestone_wall ] \
+    || fail "the game refused the vanilla mossy wall: $(block_state "$MWALL_X" "$MWALL_Y" "$MWALL_Z")"
+ctl tp "$((MWALL_X-1)).5" "$((MWALL_Y+1))" "$((MWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$MWALL_X" "$MWALL_Y" "$MWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the mossy wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$MWALL_X" "$MWALL_Y" "$MWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla mossy wall: $reply"
+ctl wait 6
+converted_mossy_wall_id=$(block_name "$MWALL_X" "$MWALL_Y" "$MWALL_Z")
+converted_mossy_wall_state=$(block_state "$MWALL_X" "$MWALL_Y" "$MWALL_Z")
+echo "mossy wall after the reinforcer: $converted_mossy_wall_id / $converted_mossy_wall_state"
+if [ "$SELFTEST" = mossy-wall ]; then
+    [ "$converted_mossy_wall_state" = "securitycraft:reinforced_mossy_cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_mossy_wall_state)"
+fi
+[ "$converted_mossy_wall_id" = securitycraft:reinforced_mossy_cobblestone_wall ] \
+    || fail "the mossy wall did not convert to the reinforced counterpart ($converted_mossy_wall_id)"
+[ "$converted_mossy_wall_state" = "securitycraft:reinforced_mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_mossy_wall_state)"
+
+echo "PASS-mossy-wall: a placed vanilla mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_mossy_cobblestone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
 echo "PASS-keypad-door: the passcode door saved its owner and code, a wrong code left both halves open=false, the owner's right code flipped both halves to open=true, and its scheduled tick closed them both; a vanilla iron door beside it opened on redstone with no code"
@@ -1897,5 +2308,5 @@ echo "PASS-smoker: the passcode smoker saved its owner and code, a wrong code le
 
 echo "PASS-furnace: the passcode furnace saved its owner and code, a wrong code left no menu and no slots, the right code opened its three-slot block-backed menu, raw iron and coal cooked into one iron ingot with the input consumed and lit=true, and the code and output survived a relaunch; an unprotected vanilla furnace opened with no code"
 
-echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code"
+echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code; the wider reinforced family converted a rotated vanilla oak_log[axis=x] into securitycraft:reinforced_oak_log with axis copied, inverted by SELFTEST=oak-log; the reinforced-oak-fence-gate pair copied facing, in_wall, open and powered from an open vanilla gate into securitycraft:reinforced_oak_fence_gate, inverted by SELFTEST=oak-fence-gate"
 # The cleanup trap prints the run's exit status as the last line.

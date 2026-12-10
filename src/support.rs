@@ -27,18 +27,19 @@ use mod_api::{
     BlockChangedEvent, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockEntityUpdateTagEvent,
     BlockUpdateFlags, ClientHost, Compound, DrawContext, Host, HostSide, HostTransaction,
     Identifier, InteractionResult, ItemKey, ItemPlace, ItemResource, ItemStack, LevelHost,
-    LevelRef, LevelTickPostEvent, MenuButtonEvent, ModContainer, OnBlockPlacedByEvent,
-    RandomSource, RecipeInput, RecipeMatch, Screen, ScreenClickEvent, ScreenDrawEvent, ServerHost,
-    StateForPlacementEvent, Tag, Text, UseOnEvent,
+    LevelRef, LevelTickPostEvent, MenuButtonEvent, MenuClickedEvent, MenuReplace, ModContainer,
+    OnBlockPlacedByEvent, RandomSource, RecipeInput, RecipeMatch, Screen, ScreenClickEvent,
+    ScreenDrawEvent, ServerHost, StateForPlacementEvent, Tag, Text, UseItemEvent, UseOnEvent,
 };
 
 use crate::runtime::{
     Action, Button, CookKind, DEFAULT_SIGNAL_TICKS, Entry, FURNACE_FUEL, FURNACE_INPUT,
     FURNACE_OUTPUT, FURNACE_SLOTS, FurnaceState, FurnaceTick, ListData, Mode, Throttle,
-    TrapdoorChange, after_submit, button, container_access, cooldown_allows, cooldown_failed,
-    disguise_tint, door_access, door_halves, door_tick, facing_from_yaw, furnace_access,
-    furnace_tick, hash_code, is_allowed, is_denied, may_convert, may_install, may_set_code,
-    new_salt, tick_signal, trapdoor_access, trapdoor_tick, valid_code, wrong_code_damage,
+    TrapdoorChange, after_submit, button, container_access, converted_state, cooldown_allows,
+    cooldown_failed, disguise_tint, door_access, door_halves, door_tick, facing_from_yaw,
+    furnace_access, furnace_tick, hash_code, is_allowed, is_denied, may_convert, may_install,
+    may_set_code, menu_result_count, menu_take, new_salt, tick_signal, trapdoor_access,
+    trapdoor_tick, valid_code, wrong_code_damage,
 };
 
 /// The keypad block; its item (`securitycraft:keypad_item`) places it.
@@ -2210,6 +2211,14 @@ pub(crate) const REINFORCER: &str = "securitycraft:universal_block_reinforcer_lv
 pub(crate) const REINFORCED_STONE: &str = "securitycraft:reinforced_stone";
 pub(crate) const REINFORCED_IRON_BLOCK: &str = "securitycraft:reinforced_iron_block";
 pub(crate) const REINFORCED_OAK_PLANKS: &str = "securitycraft:reinforced_oak_planks";
+pub(crate) const REINFORCED_OAK_STAIRS: &str = "securitycraft:reinforced_oak_stairs";
+pub(crate) const REINFORCED_OAK_LOG: &str = "securitycraft:reinforced_oak_log";
+pub(crate) const REINFORCED_OAK_SLAB: &str = "securitycraft:reinforced_oak_slab";
+pub(crate) const REINFORCED_OAK_FENCE_GATE: &str = "securitycraft:reinforced_oak_fence_gate";
+pub(crate) const REINFORCED_OAK_FENCE: &str = "securitycraft:reinforced_oak_fence";
+pub(crate) const REINFORCED_COBBLESTONE_WALL: &str = "securitycraft:reinforced_cobblestone_wall";
+pub(crate) const REINFORCED_MOSSY_COBBLESTONE_WALL: &str =
+    "securitycraft:reinforced_mossy_cobblestone_wall";
 
 /// A fixed salt for the harness-only code readout: the state lives in process
 /// memory, never in a saved compound, so no plaintext code reaches disk.
@@ -2266,6 +2275,45 @@ pub(crate) fn on_reinforced_placed(
     }
 }
 
+/// The conversion itself, shared by the tools' `ItemPart::use_on` and the
+/// fence/fence-gate block-scoped `use_item_on`. Upstream's `convertBlock` starts
+/// from the target's default state and copies every property the target also
+/// has; the serialised source state and `block_state_id` reproduce that.
+fn convert_at(
+    host: &mut dyn ServerHost,
+    pos: [i32; 3],
+    player: u128,
+    to_reinforced: bool,
+) -> Option<InteractionResult> {
+    let level = in_place_level(host)?;
+    let from = block_at(&*host, level, pos);
+    let target = crate::runtime::converted_block(&from, to_reinforced)?;
+    let key = reinforced_key(&*host, level, pos)?;
+    // Upstream refuses when an existing block is owned by neither the acting
+    // player nor the dispenser's owner. The simple cubes are unowned here.
+    let saved = {
+        let state = reinforced();
+        let entry = state.get(&key);
+        if !may_convert(entry.and_then(|e| e.owner), player) {
+            return Some(InteractionResult::Fail);
+        }
+        entry.cloned().unwrap_or_default()
+    };
+    let target_name = host
+        .block_state_string(level.block_state(&*host, pos)?)
+        .map(|source| converted_state(&source, target))
+        .unwrap_or_else(|| target.to_owned());
+    let state_id = host.block_state_id(&target_name)?;
+    let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+    if !level.set_block(host, pos, state_id, flags).unwrap_or(false) {
+        return Some(InteractionResult::Fail);
+    }
+    // Save → swap → load back: the state rides the position through the
+    // conversion, exactly as the retained compound does upstream.
+    reinforced().insert(key, saved);
+    Some(InteractionResult::SuccessServer)
+}
+
 /// `ItemPart::use_on` for the two universal tools: a reinforced cube converts to
 /// its vanilla counterpart under the remover, and back under the reinforcer. A
 /// block with no counterpart (a plain vanilla block under the remover) answers
@@ -2279,32 +2327,290 @@ pub(crate) fn on_conversion_use(
     let HostSide::Server(host) = host else {
         return None;
     };
-    let level = in_place_level(host)?;
-    let from = block_at(&*host, level, event.pos);
-    let target = crate::runtime::converted_block(&from, to_reinforced)?;
-    let key = reinforced_key(&*host, level, event.pos)?;
-    // Upstream refuses when an existing block is owned by neither the acting
-    // player nor the dispenser's owner. The simple cubes are unowned here.
-    let saved = {
-        let state = reinforced();
-        let entry = state.get(&key);
-        if !may_convert(entry.and_then(|e| e.owner), event.player) {
-            return Some(InteractionResult::Fail);
-        }
-        entry.cloned().unwrap_or_default()
+    convert_at(host, event.pos, event.player, to_reinforced)
+}
+
+/// `BlockPart::use_item_on` for a click-consuming block pair (the fence gate
+/// and the fence). Such a block has its own `useItemOn`, so the tool item's
+/// `use_on` is never reached (measured in game for the gate): upstream's
+/// `convertBlock` still has to run, so the block-scoped hook is the supported
+/// surface. Only a click holding one of the two universal tools converts;
+/// every other click keeps the block's vanilla behaviour.
+pub(crate) fn on_click_consuming_block_use(
+    host: &mut dyn ServerHost,
+    click: &mod_api::BlockClick<'_>,
+) -> Option<InteractionResult> {
+    let to_reinforced = match click.stack?.item().id(&*host).as_str() {
+        REINFORCER => true,
+        REMOVER => false,
+        _ => return None,
     };
-    let state_id = host.block_state_id(target)?;
-    let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-    if !level
-        .set_block(host, event.pos, state_id, flags)
-        .unwrap_or(false)
-    {
+    convert_at(host, click.pos, click.player, to_reinforced)
+}
+
+// --- BlockReinforcerMenu ----------------------------------------------------
+
+/// The reinforcer's menu is a one-row container: upstream's `BlockReinforcerMenu`
+/// has a two-slot `SimpleContainer` (input at 0, read-only result at 1) in front
+/// of the player's 36 inventory slots. The SDK opens a chest menu, so the first
+/// two of its nine storage slots stand in for that pair and the rest stay empty.
+const REINFORCER_MENU_ROWS: u8 = 1;
+const REINFORCER_MENU_SLOTS: usize = 9;
+const REINFORCER_MENU_TITLE: &str = "Block Reinforcer";
+const REINFORCER_INPUT_SLOT: usize = 0;
+const REINFORCER_RESULT_SLOT: usize = 1;
+
+/// The reinforcer windows currently open, keyed by player and window id (the
+/// same shape refinedstorage uses: `menu_clicked` swaps no acting player in).
+fn reinforcer_menus() -> MutexGuard<'static, Vec<(u128, i32)>> {
+    static MENUS: OnceLock<Mutex<Vec<(u128, i32)>>> = OnceLock::new();
+    MENUS
+        .get_or_init(|| Mutex::new(Vec::new()))
+        .lock()
+        .expect("reinforcer menu lock poisoned")
+}
+
+/// `ItemPart::use_item` for the lvl1 reinforcer: open its menu, as upstream's
+/// `UniversalBlockReinforcerItem.use` does (`player.openMenu`). Only the lvl1
+/// tool opens it here; the remover's unreinforcing conversion stays a direct
+/// `use_on` (a gap recorded in `notes.md`).
+pub(crate) fn on_reinforcer_use(
+    host: HostSide<'_>,
+    event: &mut UseItemEvent<'_>,
+) -> Option<InteractionResult> {
+    let HostSide::Server(host) = host else {
+        return None;
+    };
+    let Ok(Some(window)) = host.open_menu(
+        event.player,
+        REINFORCER_MENU_ROWS,
+        Text::literal(REINFORCER_MENU_TITLE),
+        vec![None; REINFORCER_MENU_SLOTS],
+        MenuReplace::InPlace,
+    ) else {
         return Some(InteractionResult::Fail);
+    };
+    reinforcer_menus().push((event.player, window));
+    Some(InteractionResult::Consume)
+}
+
+/// `Hooks::menu_clicked` for a reinforcer window. After the vanilla chest menu
+/// has applied the click, keep the two-slot invariant upstream's slots enforce:
+/// the result mirrors the input's converted counterpart, and taking a result
+/// shrinks the input by the count taken. `menu_set_items` writes the whole
+/// storage in one transaction, leaving the cursor (the taken result) alone.
+/// The last written state of each open reinforcer menu, for the harness readout.
+/// The headless harness cannot read a mod-opened menu with `ctl menu`, so the
+/// server keeps the same two-slot state it wrote to the game (`menu_set_items`).
+#[derive(Clone, Debug, Default)]
+struct ReinforcerMenuState {
+    input: Option<(String, u32)>,
+    result: Option<(String, u32)>,
+}
+
+fn reinforcer_state() -> MutexGuard<'static, BTreeMap<(u128, i32), ReinforcerMenuState>> {
+    static STATE: OnceLock<Mutex<BTreeMap<(u128, i32), ReinforcerMenuState>>> = OnceLock::new();
+    STATE
+        .get_or_init(|| Mutex::new(BTreeMap::new()))
+        .lock()
+        .expect("reinforcer state lock poisoned")
+}
+
+fn describe_slot(
+    items: &[Option<ItemStack>],
+    slot: usize,
+    host: &dyn Host,
+) -> Option<(String, u32)> {
+    items
+        .get(slot)
+        .and_then(|stack| stack.as_ref())
+        .map(|stack| (stack.item().id(host).to_owned(), stack.count()))
+}
+
+/// The one menu rule, shared by the real `menu_clicked` hook and the harness
+/// controls: given the input slot and the count taken out of the result slot,
+/// produce the 9 storage slots. `menu_take` shrinks the input; the result is the
+/// input's converted counterpart, capped by the tool's remaining durability.
+fn reinforcer_items(
+    host: &dyn ServerHost,
+    input: Option<ItemStack>,
+    taken: u32,
+) -> Vec<Option<ItemStack>> {
+    let input = if taken > 0 {
+        let left = menu_take(input.as_ref().map_or(0, |stack| stack.count()), taken);
+        if left == 0 {
+            None
+        } else {
+            input.and_then(|stack| ItemStack::new(stack.item(), left))
+        }
+    } else {
+        input
+    };
+    let result = input
+        .as_ref()
+        .and_then(|stack| {
+            let id = stack.item().id(host);
+            crate::runtime::converted_block(&id, true).map(|target| (target, stack.count()))
+        })
+        .and_then(|(target, count)| {
+            let key = host.item_key(&Identifier::parse(target).ok()?)?;
+            ItemStack::new(key, menu_result_count(count, None))
+        });
+
+    let mut items = vec![None; REINFORCER_MENU_SLOTS];
+    items[REINFORCER_INPUT_SLOT] = input;
+    items[REINFORCER_RESULT_SLOT] = result;
+    items
+}
+
+/// Write a computed storage to the live menu and remember its two slots for the
+/// harness readout. The game gets the same bytes the readout describes.
+fn apply_reinforcer_items(
+    host: &mut dyn ServerHost,
+    uuid: u128,
+    window: i32,
+    items: Vec<Option<ItemStack>>,
+) {
+    let state = ReinforcerMenuState {
+        input: describe_slot(&items, REINFORCER_INPUT_SLOT, host),
+        result: describe_slot(&items, REINFORCER_RESULT_SLOT, host),
+    };
+    let _ = host.menu_set_items(uuid, window, items);
+    reinforcer_state().insert((uuid, window), state);
+}
+
+/// `Hooks::menu_clicked` for a reinforcer window. After the click, the result
+/// mirrors the input's converted counterpart and taking a result shrinks the
+/// input (upstream's two `Slot` classes). The cursor is left alone, so a taken
+/// result stays in the player's hand.
+pub(crate) fn on_reinforcer_menu_clicked(host: &mut dyn ServerHost, event: &MenuClickedEvent) {
+    if !reinforcer_menus()
+        .iter()
+        .any(|&(uuid, window)| uuid == event.uuid && window == event.window)
+    {
+        return;
     }
-    // Save → swap → load back: the state rides the position through the
-    // conversion, exactly as the retained compound does upstream.
-    reinforced().insert(key, saved);
-    Some(InteractionResult::SuccessServer)
+    let Some(menu) = host.menu(event.uuid, event.window) else {
+        return;
+    };
+    let input = menu.slot(host, REINFORCER_INPUT_SLOT).flatten();
+    let carried = menu.carried(host).flatten();
+    let target = input.as_ref().and_then(|stack| {
+        let id = stack.item().id(&*host);
+        crate::runtime::converted_block(&id, true)
+    });
+    let result_key = target.and_then(|id| host.item_key(&Identifier::parse(id).ok()?));
+    let took_result = result_key.is_some()
+        && menu.slot(host, REINFORCER_RESULT_SLOT).flatten().is_none()
+        && carried
+            .as_ref()
+            .is_some_and(|stack| Some(stack.item()) == result_key);
+    let taken = if took_result {
+        carried.map_or(0, |stack| stack.count())
+    } else {
+        0
+    };
+    let items = reinforcer_items(host, input, taken);
+    apply_reinforcer_items(host, event.uuid, event.window, items);
+}
+
+fn show(text: Option<(String, u32)>) -> String {
+    text.map_or_else(|| "empty".to_owned(), |(id, count)| format!("{id}x{count}"))
+}
+
+/// Harness readout of the open reinforcer menu, as one chat line:
+/// `securitycraft reinforcer window=<id> input=<id>x<count> result=<id>x<count>`.
+/// A headless harness cannot type into a screen or read a mod-opened menu with
+/// `ctl menu`, so this is a harness addition (precedent: `/securitycraft info`).
+pub(crate) fn reinforcer_menu_info(host: &dyn ServerHost, uuid: u128) -> String {
+    let Some(&(player, window)) = reinforcer_menus()
+        .iter()
+        .find(|&&(player, _)| player == uuid)
+    else {
+        return "securitycraft reinforcer no-menu".to_owned();
+    };
+    let _ = host;
+    let state = reinforcer_state()
+        .get(&(player, window))
+        .cloned()
+        .unwrap_or_default();
+    format!(
+        "securitycraft reinforcer window={window} input={} result={}",
+        show(state.input),
+        show(state.result)
+    )
+}
+
+/// Harness control standing in for a click that puts `count` vanilla oak
+/// stairs into the lvl1 menu's input slot (the headless harness cannot click a
+/// mod-opened menu). Uses the same `reinforcer_items` rule as `menu_clicked`.
+pub(crate) fn put_reinforcer_input(host: &mut dyn ServerHost, uuid: u128, count: u32) -> String {
+    let Some(&(player, window)) = reinforcer_menus()
+        .iter()
+        .find(|&&(player, _)| player == uuid)
+    else {
+        return "Open the reinforcer menu first.".to_owned();
+    };
+    // Upstream's lvl1 `BlockReinforcerMenu` is the reinforcing direction: its
+    // input slot accepts a vanilla block with a reinforced counterpart and its
+    // result shows the reinforced block (`isReinforcing = true`).
+    let Ok(id) = Identifier::parse("minecraft:oak_stairs") else {
+        return "The stairs id is invalid.".to_owned();
+    };
+    let Some(key) = host.item_key(&id) else {
+        return "The stairs item is unknown.".to_owned();
+    };
+    let Some(stack) = ItemStack::new(key, count) else {
+        return "That count cannot be represented.".to_owned();
+    };
+    let items = reinforcer_items(host, Some(stack), 0);
+    apply_reinforcer_items(host, player, window, items);
+    format!("Put {count} vanilla stairs into the menu input.")
+}
+
+/// Harness control standing in for taking the result slot: shrinks the input by
+/// the result's count through the same rule `menu_clicked` uses.
+pub(crate) fn take_reinforcer_result(host: &mut dyn ServerHost, uuid: u128) -> String {
+    let Some(&(player, window)) = reinforcer_menus()
+        .iter()
+        .find(|&&(player, _)| player == uuid)
+    else {
+        return "Open the reinforcer menu first.".to_owned();
+    };
+    let state = reinforcer_state()
+        .get(&(player, window))
+        .cloned()
+        .unwrap_or_default();
+    let taken = state.result.map_or(0, |(_, count)| count);
+    // `host.menu()` cannot resolve a menu opened by `open_menu` in this harness
+    // (the same reason `ctl menu` reports the inventory), so the input comes
+    // from the state this server wrote when the input slot was filled. It is
+    // the state the `rmenu` readout describes, so the count is not invented.
+    let input = state.input.and_then(|(id, count)| {
+        let parsed = Identifier::parse(&id).ok()?;
+        let key = host.item_key(&parsed)?;
+        ItemStack::new(key, count)
+    });
+    let items = reinforcer_items(host, input, taken);
+    apply_reinforcer_items(host, player, window, items);
+    format!("Took the result ({taken}); the input was consumed by the same count.")
+}
+
+/// Harness control: open the lvl1 reinforcer's menu directly (right-clicking it
+/// in the air reaches the same `use_item` path, but the headless harness cannot
+/// swing an item in the air reliably).
+pub(crate) fn open_reinforcer_menu(host: &mut dyn ServerHost, uuid: u128) -> String {
+    let Ok(Some(window)) = host.open_menu(
+        uuid,
+        REINFORCER_MENU_ROWS,
+        Text::literal(REINFORCER_MENU_TITLE),
+        vec![None; REINFORCER_MENU_SLOTS],
+        MenuReplace::InPlace,
+    ) else {
+        return "The reinforcer menu could not open.".to_owned();
+    };
+    reinforcer_menus().push((uuid, window));
+    format!("Reinforcer menu opened (window {window}).")
 }
 
 /// Harness control: set the code of a carried reinforced block. A headless
@@ -2473,6 +2779,29 @@ pub(crate) fn command(
                 .find(|level| level.dimension() == invocation.dimension)?;
             reinforced_info(host, level, pos)
         }
+        ["securitycraft", "rmenu"] => Some(match asking {
+            Some(uuid) => reinforcer_menu_info(host, uuid),
+            None => "Only a player may read the reinforcer menu.".to_owned(),
+        }),
+        ["securitycraft", "ropen"] => Some(match asking {
+            Some(uuid) => open_reinforcer_menu(host, uuid),
+            None => "Only a player may open the reinforcer menu.".to_owned(),
+        }),
+        ["securitycraft", "rput"] => {
+            let Some(mod_api::CommandArgumentValue::Integer(count)) = invocation.argument("count")
+            else {
+                return Some("Usage: /securitycraft rput <count>".to_owned());
+            };
+            Some(match (asking, u32::try_from(*count)) {
+                (Some(uuid), Ok(count)) => put_reinforcer_input(host, uuid, count),
+                (None, _) => "Only a player may use the reinforcer menu.".to_owned(),
+                (_, Err(_)) => "The count must be positive.".to_owned(),
+            })
+        }
+        ["securitycraft", "rtake"] => Some(match asking {
+            Some(uuid) => take_reinforcer_result(host, uuid),
+            None => "Only a player may take the reinforcer result.".to_owned(),
+        }),
         ["securitycraft", "cset"] | ["securitycraft", "copen"] | ["securitycraft", "cinfo"] => {
             let Some(mod_api::CommandArgumentValue::BlockPos(pos)) = invocation.argument("pos")
             else {

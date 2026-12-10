@@ -20,9 +20,10 @@ use mod_api::{
     self, BlockChangedEvent, BlockEntityEvent, BlockEntityPart, BlockEntityTickEvent,
     BlockEntityTicksEvent, BlockPart, Flow, Hooks, HostSide, InteractionResult,
     IsSignalSourceEvent, ItemPart, LevelHost, LevelSide, LevelTickPostEvent, MenuButtonEvent,
-    MenuClosedEvent, OnBlockPlacedByEvent, PlayerContainerCloseEvent, RegisterCommandsEvent,
-    Registrar, RegistrationContext, RunModCommandEvent, Screen, ScreenClickEvent, ScreenDrawEvent,
-    ServerHost, StateForPlacementEvent, UseItemOnEvent, UseOnEvent, UseWithoutItemEvent,
+    MenuClickedEvent, MenuClosedEvent, OnBlockPlacedByEvent, PlayerContainerCloseEvent,
+    RegisterCommandsEvent, Registrar, RegistrationContext, RunModCommandEvent, Screen,
+    ScreenClickEvent, ScreenDrawEvent, ServerHost, StateForPlacementEvent, UseItemEvent,
+    UseItemOnEvent, UseOnEvent, UseWithoutItemEvent,
 };
 
 /// The keypad: its block entity (screen, menu, signal) and its block (placement, redstone).
@@ -492,6 +493,11 @@ impl ItemPart for Reinforcer {
     fn use_on(&self, host: HostSide, event: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
         support::on_conversion_use(host, event, true)
     }
+
+    /// `Item.use` (right click in the air) opens upstream's `BlockReinforcerMenu`.
+    fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
+        support::on_reinforcer_use(host, event)
+    }
 }
 
 /// A reinforced block's item records its placer as owner, as the keypad's does.
@@ -501,6 +507,53 @@ struct ReinforcedItem;
 impl ItemPart for ReinforcedItem {
     fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
         support::on_reinforced_placed(host, event);
+    }
+}
+
+/// A click-consuming block pair's scoped interception. A fence gate consumes
+/// its own right click, so the tools' `ItemPart::use_on` never runs on it; the
+/// fence does the same through its own connection-recalculating use. These
+/// parts are attached to both ids of each pair and convert when the held tool
+/// asks for it.
+struct FenceGate;
+
+#[mod_api::horizon_part]
+impl BlockPart for FenceGate {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::on_click_consuming_block_use(host, event.click)
+    }
+}
+
+struct Fence;
+
+#[mod_api::horizon_part]
+impl BlockPart for Fence {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::on_click_consuming_block_use(host, event.click)
+    }
+}
+
+/// A wall recalculates its three-valued side connections when its neighbours
+/// change, so the same block-scoped, tool-gated interception the fence needs
+/// carries the conversion for both wall ids. Non-tool clicks keep vanilla use.
+struct Wall;
+
+#[mod_api::horizon_part]
+impl BlockPart for Wall {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        support::on_click_consuming_block_use(host, event.click)
     }
 }
 
@@ -641,6 +694,39 @@ impl Hooks for Mod {
         r.item_part(iron, ReinforcedItem);
         let planks = r.item_key(support::REINFORCED_OAK_PLANKS);
         r.item_part(planks, ReinforcedItem);
+        let stairs = r.item_key(support::REINFORCED_OAK_STAIRS);
+        r.item_part(stairs, ReinforcedItem);
+        let log = r.item_key(support::REINFORCED_OAK_LOG);
+        r.item_part(log, ReinforcedItem);
+        let slab = r.item_key(support::REINFORCED_OAK_SLAB);
+        r.item_part(slab, ReinforcedItem);
+        let fence_gate = r.item_key(support::REINFORCED_OAK_FENCE_GATE);
+        r.item_part(fence_gate, ReinforcedItem);
+        let fence = r.item_key(support::REINFORCED_OAK_FENCE);
+        r.item_part(fence, ReinforcedItem);
+        let wall = r.item_key(support::REINFORCED_COBBLESTONE_WALL);
+        r.item_part(wall, ReinforcedItem);
+        let mossy_wall = r.item_key(support::REINFORCED_MOSSY_COBBLESTONE_WALL);
+        r.item_part(mossy_wall, ReinforcedItem);
+        // The block-scoped conversion for the click-consuming pairs: both ids
+        // of each pair answer to the held tool before their own use consumes
+        // the click (a fence or wall recalculates its connections on use).
+        let vanilla_gate = r.block_key("minecraft:oak_fence_gate");
+        r.block_part(vanilla_gate, FenceGate);
+        let reinforced_gate = r.block_key(support::REINFORCED_OAK_FENCE_GATE);
+        r.block_part(reinforced_gate, FenceGate);
+        let vanilla_fence = r.block_key("minecraft:oak_fence");
+        r.block_part(vanilla_fence, Fence);
+        let reinforced_fence = r.block_key(support::REINFORCED_OAK_FENCE);
+        r.block_part(reinforced_fence, Fence);
+        let vanilla_wall = r.block_key("minecraft:cobblestone_wall");
+        r.block_part(vanilla_wall, Wall);
+        let reinforced_wall = r.block_key(support::REINFORCED_COBBLESTONE_WALL);
+        r.block_part(reinforced_wall, Wall);
+        let vanilla_mossy_wall = r.block_key("minecraft:mossy_cobblestone_wall");
+        r.block_part(vanilla_mossy_wall, Wall);
+        let reinforced_mossy_wall = r.block_key(support::REINFORCED_MOSSY_COBBLESTONE_WALL);
+        r.block_part(reinforced_mossy_wall, Wall);
     }
 
     /// `/securitycraft info|code|owner`: the harness controls this slice's e2e needs (a headless
@@ -688,6 +774,27 @@ impl Hooks for Mod {
         event
             .commands
             .push(mod_api::Command::new("securitycraft rinfo <pos:block_pos>"));
+        // The BlockReinforcerMenu readout and opener: the headless harness cannot
+        // swing an item in the air reliably, so it opens the menu with a command
+        // and reads its two slots from the parsed chat reply.
+        event
+            .commands
+            .push(mod_api::Command::new("securitycraft rmenu"));
+        event
+            .commands
+            .push(mod_api::Command::new("securitycraft ropen"));
+        event
+            .commands
+            .push(mod_api::Command::new("securitycraft rput <count:integer>"));
+        event
+            .commands
+            .push(mod_api::Command::new("securitycraft rtake"));
+    }
+
+    /// A click in a menu a mod opened: the reinforcer's two-slot menu mirrors its
+    /// input into a result and consumes the input when the result is taken.
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent) {
+        support::on_reinforcer_menu_clicked(host, event);
     }
 
     /// A menu a mod opened closed, or its player left: every digit that player typed is gone.

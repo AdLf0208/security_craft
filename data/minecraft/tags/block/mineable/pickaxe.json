@@ -10,6 +10,13 @@
     "securitycraft:keypad_door",
     "securitycraft:reinforced_stone",
     "securitycraft:reinforced_iron_block",
-    "securitycraft:reinforced_oak_planks"
+    "securitycraft:reinforced_oak_planks",
+    "securitycraft:reinforced_oak_stairs",
+    "securitycraft:reinforced_oak_log",
+    "securitycraft:reinforced_oak_slab",
+    "securitycraft:reinforced_oak_fence_gate",
+    "securitycraft:reinforced_oak_fence",
+    "securitycraft:reinforced_cobblestone_wall",
+    "securitycraft:reinforced_mossy_cobblestone_wall"
   ]
 }

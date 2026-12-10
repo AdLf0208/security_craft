@@ -5,7 +5,7 @@ against Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a` / horizon-mixins
 `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`.
 
 - **`horizon-mod.toml`** — the only manifest and the only identity
-  (`id = "securitycraft"`, `version = "0.2.15"`, `side = "both"`, `[native]` pins).
+  (`id = "securitycraft"`, `version = "0.2.19"`, `side = "both"`, `[native]` pins).
 - **`src/runtime.rs`** — the pure rules (code shape, salted digest, verdict, entry,
   mode, signal countdown, who may set a code or install a module, the allowlist's and
   denylist's listed players, the wrong-code damage, the smart-module retry gate and the
@@ -53,7 +53,14 @@ against Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a` / horizon-mixins
   reinforcer tools (`securitycraft:universal_block_remover`,
   `securitycraft:universal_block_reinforcer_lvl1`) that convert a carried reinforced cube
   (`reinforced_stone`, `reinforced_iron_block`, `reinforced_oak_planks`) to and from its vanilla
-  counterpart, carrying the block's owner/code state across the swap.
+  counterpart, carrying the block's owner/code state across the swap; the level-1 reinforcer also
+  opens a `BlockReinforcerMenu` whose input slot consumes a reinforced block and whose result slot
+  supplies the converted block. The property-bearing pair `reinforced_oak_stairs` →
+  `minecraft:oak_stairs` copies `facing`/`half`/`shape` across the swap, the wider
+  `reinforced_oak_log` → `minecraft:oak_log` pair copies its `axis` (a rotated vanilla log
+  keeps its orientation), the `reinforced_oak_slab` → `minecraft:oak_slab` pair copies both
+  `type` and `waterlogged`, and the `reinforced_oak_fence_gate` → `minecraft:oak_fence_gate`
+  pair copies all four of `facing`, `in_wall`, `open` and `powered`.
 - **`securitycraft.hmod`** — the delivered package (built by
   `cargo horizon-mod build`, copied out of `target/`). Its only dependency is the SDK's
   `horizon-mod-api`, so it **packs no `Cargo.lock`**: R10 accepts a lock only as the
@@ -104,7 +111,8 @@ before the restart still opens the keypad).
 `SELFTEST=1`, `SELFTEST=harming`, `SELFTEST=nonloot`, `SELFTEST=owner`, `SELFTEST=allow`,
 `SELFTEST=deny`, `SELFTEST=smart`, `SELFTEST=disguise`, `SELFTEST=container`,
 `SELFTEST=furnace`, `SELFTEST=smoker`, `SELFTEST=keypad-trapdoor` and
-`SELFTEST=keypad-door-full` prove the
+`SELFTEST=keypad-door-full`, `SELFTEST=universal`, `SELFTEST=reinforcer-menu` and
+`SELFTEST=oak-log` prove the
 assertions can fail, and
 `GAME=$CONTROL_GAME` runs the same scenario on an unmodified game, which fails at the
 first mod id. The evidence is under `ports/_shared/evidence/securitycraft-e2e/`.
