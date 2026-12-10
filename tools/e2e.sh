@@ -98,6 +98,7 @@
 #   SELFTEST=mossy-wall tools/e2e.sh # phase 31 expects north NOT to be copied: exit 1
 #   SELFTEST=mossy-stone-brick tools/e2e.sh # phase 32 expects north NOT to be copied: exit 1
 #   SELFTEST=stone-brick-wall tools/e2e.sh # phase 33 expects north NOT to be copied: exit 1
+#   SELFTEST=end-stone-brick-wall tools/e2e.sh # phase 34 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2397,6 +2398,55 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_brick_wall_state)"
 
 echo "PASS-stone-brick-wall: a placed vanilla stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_stone_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 34. THE SIX-PROPERTY END STONE-BRICK WALL PAIR: the end sibling of phase 33.
+# The jar's blockstate is the same nine-way multipart over `up` and the four
+# sides' low/tall values, and its four leaf meshes parent to the already-carried
+# wall template chain (texture `minecraft:block/end_stone_bricks`). 26.3's
+# end stone-brick wall declares the same six properties (324 states):
+# east/north/south/west are three-valued (`low`/`none`/`tall`), plus
+# `up` and `waterlogged`. All six are copied. The rig mirrors phase 30's solid
+# same-height neighbours with the west side open for a clickable face.
+# SELFTEST=end-stone-brick-wall inverts `north`.
+say "phase 34: the six-property end stone-brick wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 33's proven cell (see the phase-33 flake note): recomputing from
+# the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+EWALL_X=$BWALL_X; EWALL_Y=$BWALL_Y; EWALL_Z=$BWALL_Z
+ctl command "setblock $((EWALL_X+1)) $EWALL_Y $EWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $EWALL_X $EWALL_Y $((EWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $EWALL_X $EWALL_Y $((EWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $EWALL_X $((EWALL_Y+1)) $EWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $EWALL_X $EWALL_Y $EWALL_Z minecraft:end_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((EWALL_X-2)) $((EWALL_Y-1)) $EWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla end stone-brick wall before: $(block_name "$EWALL_X" "$EWALL_Y" "$EWALL_Z") / $(block_state "$EWALL_X" "$EWALL_Y" "$EWALL_Z")"
+[ "$(block_name "$EWALL_X" "$EWALL_Y" "$EWALL_Z")" = minecraft:end_stone_brick_wall ] \
+    || fail "the game refused the vanilla end stone-brick wall: $(block_state "$EWALL_X" "$EWALL_Y" "$EWALL_Z")"
+ctl tp "$((EWALL_X-1)).5" "$((EWALL_Y+1))" "$((EWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$EWALL_X" "$EWALL_Y" "$EWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the end stone-brick wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$EWALL_X" "$EWALL_Y" "$EWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla end stone-brick wall: $reply"
+ctl wait 6
+converted_end_wall_id=$(block_name "$EWALL_X" "$EWALL_Y" "$EWALL_Z")
+converted_end_wall_state=$(block_state "$EWALL_X" "$EWALL_Y" "$EWALL_Z")
+echo "end stone-brick wall after the reinforcer: $converted_end_wall_id / $converted_end_wall_state"
+if [ "$SELFTEST" = end-stone-brick-wall ]; then
+    [ "$converted_end_wall_state" = "securitycraft:reinforced_end_stone_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_end_wall_state)"
+fi
+[ "$converted_end_wall_id" = securitycraft:reinforced_end_stone_brick_wall ] \
+    || fail "the end stone-brick wall did not convert to the reinforced counterpart ($converted_end_wall_id)"
+[ "$converted_end_wall_state" = "securitycraft:reinforced_end_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_end_wall_state)"
+
+echo "PASS-end-stone-brick-wall: a placed vanilla end_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_end_stone_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 

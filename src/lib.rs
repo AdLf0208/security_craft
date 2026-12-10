@@ -712,6 +712,8 @@ impl Hooks for Mod {
         r.item_part(mossy_brick_wall, ReinforcedItem);
         let stone_brick_wall = r.item_key(support::REINFORCED_STONE_BRICK_WALL);
         r.item_part(stone_brick_wall, ReinforcedItem);
+        let end_stone_brick_wall = r.item_key(support::REINFORCED_END_STONE_BRICK_WALL);
+        r.item_part(end_stone_brick_wall, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
@@ -739,6 +741,10 @@ impl Hooks for Mod {
         r.block_part(vanilla_stone_brick_wall, Wall);
         let reinforced_stone_brick_wall = r.block_key(support::REINFORCED_STONE_BRICK_WALL);
         r.block_part(reinforced_stone_brick_wall, Wall);
+        let vanilla_end_stone_brick_wall = r.block_key("minecraft:end_stone_brick_wall");
+        r.block_part(vanilla_end_stone_brick_wall, Wall);
+        let reinforced_end_stone_brick_wall = r.block_key(support::REINFORCED_END_STONE_BRICK_WALL);
+        r.block_part(reinforced_end_stone_brick_wall, Wall);
     }
 
     /// `/securitycraft info|code|owner`: the harness controls this slice's e2e needs (a headless
