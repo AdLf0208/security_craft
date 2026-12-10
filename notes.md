@@ -5257,25 +5257,192 @@ version string and this pair's nine new content entries plus its conversion rule
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
 
+## Slice 27 — the six-property andesite wall pair — 0.2.26
+
+**Slice.** The verbatim `## Next slice` above: the **andesite wall pair**
+(`reinforced_andesite_wall` → `minecraft:andesite_wall`), the first remaining jar wall in the
+same conversion shape as phases 30–34, gate-green at pin
+**`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged). Class **content**,
+tier **deep**; the delivered shape is unchanged (one more conversion pair, static jar meshes, one
+pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new block entity, renderer,
+hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/
+loot filenames, the loot entry's `name`, the shaped recipe's result id and the lang line
+"Reinforced Andesite Wall" — is **`securitycraft:reinforced_andesite_wall`**, distinct
+from the jar's separate cube `reinforced_andesite` ("Reinforced Andesite"). That is
+the id this slice carries and converts to/from `minecraft:andesite_wall`.
+
+**Gate first — no renderer gap.**
+[`andesite-wall-inventory.log`](../../_shared/evidence/securitycraft/andesite-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded); **zero `builtin/entity`** (0 hits in 7 files); every leaf
+parents to the **already-carried** `template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/andesite` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:andesite_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no missing
+parent → proceeded (no `blocked(<symbol>)`).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held thirteen pairs and `converted_properties` had no andesite
+arm. Forwarded `cargo test --offline`
+([`andesite-wall-red.log`](../../_shared/evidence/securitycraft/andesite-wall-red.log)):
+93 passed / 2 failed — pair map `None` vs
+`Some("securitycraft:reinforced_andesite_wall")`; six-property copy left the bare id.
+(The previous agent's first red attempt died on a provider error mid-run, leaving a truncated
+log; the recorded log is the completed re-run, which overwrote it. A further remote-`cd`
+attempt failed before any test ran — the same quirk slices 24/25/26 recorded — and was
+corrected by running from inside the port directory.)
+
+```
+---- runtime::tests::an_andesite_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::an_andesite_wall_pair_converts_both_ways' panicked at src/runtime.rs:2307:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_andesite_wall")
+
+---- runtime::tests::converting_an_andesite_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_an_andesite_wall_copies_all_six_properties' panicked at src/runtime.rs:2322:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_andesite_wall"
+ right: "securitycraft:reinforced_andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+
+test result: FAILED. 93 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` gained the fourteenth pair, both andesite wall ids were added to the `WALL_PROPERTIES`
+arm, and the item and both wall ids were bound in `Hooks::register`.
+**95 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the fourteenth conversion pair
+  in both directions and the sixth wall set copying all six properties in canonical order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:andesite_wall` template, hardness 2.0), lang line, creative-tab and pickaxe-tag
+  entries. No new texture (the meshes use `minecraft:block/andesite`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both andesite wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy stone-brick,
+  stone-brick and end stone-brick walls.
+- **Harness**: `tools/e2e.sh` phase 35 — place
+  `minecraft:andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 34's cell, see
+  below), close any menu, convert with the carried reinforcer, assert the reinforced id and all six
+  values from parsed `ctl block`; `SELFTEST=andesite-wall` inverts `north` and ends `EXIT:1`
+  (below).
+- **Version**: bumped to **0.2.26** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.26)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner — the logs say
+"forwarding … to the remote runner") and set **only** for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`; the remote `fits` answers the release-assets 404, as in
+slices 23–26), the launcher step (`launcher-game.sh build`) and the `--offscreen` e2e legs the
+port's ladder already requires. Logs in `../_shared/evidence/securitycraft/` (canonical e2e copies
+in `../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`andesite-wall-inventory.log`) |
+| Red | **93 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **95 passed**, 0 failed (`andesite-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`andesite-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`andesite-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd443…` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`) | `0.2.26 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`andesite-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`andesite-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`andesite-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-949dbdd180ff built`, EXIT 0 (`andesite-wall-launcher-build.log`). The first attempt was refused with exit 10 ("A native build or cache cleanup is running") while another port's `native-build` held the launcher lock; after that holder finished, the retry succeeded unchanged. |
+| In-game PASS (phases 1–35) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-andesite-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=andesite-wall` | **FAIL + `EXIT:1`** at phase 35 (`securitycraft-e2e/e2e-11cd443-selftest-andesite-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 35 quoted from the default leg:
+
+```
+vanilla andesite wall before: minecraft:andesite_wall / minecraft:andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+andesite wall after the reinforcer: securitycraft:reinforced_andesite_wall / securitycraft:reinforced_andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-andesite-wall: a placed vanilla andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_andesite_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`, `west=none`)
+are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase 31 (mossy
+cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall), phase 34
+(end stone-brick wall) and every earlier phase stay green in the same leg. `SELFTEST=andesite-wall`
+inverts `north` and fails exactly there: "expected north NOT to be copied", `EXIT:1`. No new
+screenshot leg for this pair: the claim is parsed `ctl block` state, stated explicitly; the leg's
+pre-existing phase-18 disguise screenshot assertion is unchanged and green in the same PASS leg.
+
+**Recorded evidence tidy (not a gameplay result).** The first
+`check-e2e-logs.py securitycraft --strict` run after the legs failed on
+`repin-11cd443/e2e-default-slot.log` (no `EXIT:` line). It is byte-identical (83,144 B, sha256
+`40019c04…`) to the already-renamed truncated captures `slot-default-capture.log` /
+`slot-default-truncated.log` / `slot-default-capture-2.log` / `slot-default-capture-3.log` — a
+duplicate again reintroduced by a remote-evidence pullback — so it was renamed to
+`slot-default-capture-4.log`, following slices 23–26. The canonical PASS/FAIL verdict logs are
+untouched, and the gate is then green.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_andesite_wall` block/item → `minecraft:andesite_wall` conversion | **tested** — phase 35 (in-game at `11cd443`), inverted by `SELFTEST=andesite-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 35: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla andesite wall) | **unit test** `an_andesite_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `andesite-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.26**, **176,656 B**, SHA-256
+`5614c27a2640ca8fb05975d1861bdcce61471d8f3398e8781e8c865d5fff7f14`, **271 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.25 (`c591c749…66fcd2`, 173,531 B, 262 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's andesite wall recipe is not carried**, exactly as for the other walls: it needs
+   `securitycraft:reinforced_andesite`, the separate cube block (not yet carried); the
+   reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.25: simple reinforced blocks have
+   no block entity, so upstream's save→set→load-back is approximated by a stash that is not saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the cobblestone, mossy cobblestone, mossy stone-brick, stone-brick
+   and end stone-brick walls.
+
+### Changelog (0.2.26)
+
+> The andesite wall pair is carried and proven in game at pin `11cd443`: the jar's nine-way
+> multipart blockstate, four leaf meshes, item model and loot table (zero `builtin/entity`,
+> parents into the carried wall template chain), a fourteenth conversion pair copying all six wall
+> properties in canonical order, and the tool-gated block-scoped tool part bound to both ids.
+> Phase 35 converts a placed
+> `minecraft:andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_andesite_wall` with all six values read from parsed `ctl block`,
+> inverted by `SELFTEST=andesite-wall`; phases 30–34 and all earlier phases stay green in the
+> same leg. Version 0.2.26.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
+
 ## Next slice
 
-**Family:** the **andesite wall pair** (`reinforced_andesite_wall` →
-`minecraft:andesite_wall`), the first remaining jar wall in the same gap line *"the whole
-reinforced-block family"* (20 jar walls remain after this slice; andesite's jar
-blockstate/model/loot filenames, loot `name` and lang line "Reinforced Andesite Wall" were
+**Family:** the **blackstone wall pair** (`reinforced_blackstone_wall` →
+`minecraft:blackstone_wall`), the next remaining jar wall in the same gap line *"the whole
+reinforced-block family"* (19 jar walls remain after this slice; blackstone's jar
+blockstate/model/loot filenames, loot `name` and lang line "Reinforced Blackstone Wall" were
 spot-checked during this slice's gate, distinct from the jar's separate cube
-`reinforced_andesite`). Tier **deep**, same conversion shape; no renderer, block entity or hook kind
-expected. Gate first: inventory the jar's andesite wall meshes (textures
-`minecraft:block/andesite`, leaf parents into the carried `template_reinforced_wall_*` chain —
-verified present in the jar), confirm zero `builtin/entity` and the 26.3 six-property schema
-(324 states, verified present for `minecraft:andesite_wall`), stopping with `blocked(<symbol>)` if a
-renderer is needed.
+`reinforced_blackstone`). Tier **deep**, same conversion shape; no renderer, block entity or hook kind
+expected. Gate first: inventory the jar's blackstone wall meshes (textures
+`minecraft:block/blackstone`, leaf parents into the carried `template_reinforced_wall_*` chain —
+spot-verified present in the jar), confirm zero `builtin/entity` and the 26.3 six-property schema
+(324 states, verified present for `minecraft:blackstone_wall` in the prepared root), stopping with
+`blocked(<symbol>)` if a renderer is needed.
 
 **In-game assertion that would prove it:** place
-`minecraft:andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
-with the same solid-neighbour rig (west open for a clickable face; reuse phase 34's cell, do not
+`minecraft:blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 35's cell, do not
 recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
-`ctl block`; a new `SELFTEST=andesite-wall` must invert `north` and end `EXIT:1`. The
-end stone-brick wall phase 34 and the earlier pairs must stay green in the same leg.
+`ctl block`; a new `SELFTEST=blackstone-wall` must invert `north` and end `EXIT:1`. The
+andesite wall phase 35 and the earlier pairs must stay green in the same leg.
 
