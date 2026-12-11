@@ -2237,6 +2237,8 @@ pub(crate) const REINFORCED_DIORITE_WALL: &str = "securitycraft:reinforced_diori
 pub(crate) const REINFORCED_GRANITE_WALL: &str = "securitycraft:reinforced_granite_wall";
 pub(crate) const REINFORCED_MUD_BRICK_WALL: &str = "securitycraft:reinforced_mud_brick_wall";
 pub(crate) const REINFORCED_NETHER_BRICK_WALL: &str = "securitycraft:reinforced_nether_brick_wall";
+pub(crate) const REINFORCED_POLISHED_BLACKSTONE_BRICK_WALL: &str =
+    "securitycraft:reinforced_polished_blackstone_brick_wall";
 
 /// A fixed salt for the harness-only code readout: the state lives in process
 /// memory, never in a saved compound, so no plaintext code reaches disk.

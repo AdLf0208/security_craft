@@ -7036,3 +7036,220 @@ recompute `+24` from the player's vantage — the slice-25 flake), convert with 
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
 `ctl block`; a new `SELFTEST=polished-blackstone-brick-wall` must invert `north` and end `EXIT:1`. The nether brick
 wall phase 44 and the earlier pairs must stay green in the same leg.
+
+## Slice 37 — the six-property polished blackstone brick wall pair — 0.2.36
+
+**Slice.** The verbatim `## Next slice` of slice 36: the **polished blackstone brick wall pair**
+(`reinforced_polished_blackstone_brick_wall` → `minecraft:polished_blackstone_brick_wall`), the
+next remaining jar wall in the jar's lang/alphabetical wall order, in the same conversion shape
+as phases 30–44, gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins
+`e59da909…` unchanged). Class **content**, tier **deep**; the delivered shape is unchanged (one
+more conversion pair, static jar meshes, one pure property-copy rule, one block-scoped
+tool-gated `use_item_on`) — no new block entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/loot
+filenames, the loot entry's `name` and `random_sequence`, the shaped recipe's result id and the
+lang line "Reinforced Polished Blackstone Brick Wall" — is
+**`securitycraft:reinforced_polished_blackstone_brick_wall`**, distinct from the jar's separate
+cube `reinforced_polished_blackstone_bricks` ("Reinforced Polished Blackstone Bricks", the
+recipe ingredient). That is the id this slice carries and converts to/from
+`minecraft:polished_blackstone_brick_wall`.
+
+**Gate first — no renderer gap.**
+[`polished-blackstone-brick-wall-inventory.log`](../../_shared/evidence/securitycraft/polished-blackstone-brick-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded); **zero `builtin/entity`** (0 hits in 7 files); every
+leaf parents to the **already-carried** `template_reinforced_wall_*` chain /
+`reinforced_wall_inventory` (`minecraft:block/polished_blackstone_bricks` texture, no new
+texture/template); the prepared 26.3 `model-states.json` declares exactly
+`east`/`north`/`south`/`up`/`waterlogged`/`west` for `minecraft:polished_blackstone_brick_wall`,
+**324 states**, sides `low`/`none`/`tall`. No renderer, no missing parent → proceeded (no
+`blocked(<symbol>)`). The same inventory walks the jar's 25 walls: 15 carried before this slice,
+10 remaining, in the jar's lang/alphabetical wall order (… nether brick (carried, phase 44),
+polished blackstone brick, polished blackstone, …); next after polished blackstone brick in
+lang order is `reinforced_polished_blackstone_wall`.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held twenty-three pairs and `converted_properties` had no
+polished blackstone brick arm. Forwarded `cargo test --offline`
+([`polished-blackstone-brick-wall-red.log`](../../_shared/evidence/securitycraft/polished-blackstone-brick-wall-red.log)):
+**113 passed / 2 failed**, EXIT 101 — pair map `None` vs
+`Some("securitycraft:reinforced_polished_blackstone_brick_wall")`; six-property copy left the
+bare id.
+
+```
+---- runtime::tests::a_polished_blackstone_brick_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_polished_blackstone_brick_wall_pair_converts_both_ways' (200059) panicked at src/runtime.rs:2780:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_polished_blackstone_brick_wall")
+
+---- runtime::tests::converting_a_polished_blackstone_brick_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_polished_blackstone_brick_wall_copies_all_six_properties' (200097) panicked at src/runtime.rs:2795:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_polished_blackstone_brick_wall"
+ right: "securitycraft:reinforced_polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+```
+
+`PAIRS` gained the twenty-fourth pair (and grew to 24 entries, the size discipline recorded after
+granite's E0308), both polished blackstone brick wall ids were added to the `WALL_PROPERTIES`
+arm, and the item and both wall ids were bound in `Hooks::register`.
+**115 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the twenty-fourth
+  conversion pair in both directions and the sixteenth wall set copying all six properties in
+  canonical order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:polished_blackstone_brick_wall` template, hardness 2.0), lang line, creative-tab
+  and pickaxe-tag entries. No new texture (the meshes use
+  `minecraft:block/polished_blackstone_bricks`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both polished blackstone brick wall ids — the same
+  tool-gated, block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy
+  stone-brick, stone-brick, end stone-brick, andesite, blackstone, brick, cobbled deepslate,
+  deepslate brick, deepslate tile, diorite, granite, mud brick and nether brick walls.
+- **Harness**: `tools/e2e.sh` phase 45 — place
+  `minecraft:polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 44's cell,
+  see below), close any menu, convert with the carried reinforcer, assert the reinforced id and
+  all six values from parsed `ctl block`; `SELFTEST=polished-blackstone-brick-wall` inverts
+  `north` and ends `EXIT:1` (below).
+- **Version**: bumped to **0.2.36** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.36)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner) and set **only**
+for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from the port dir, fits `--build
+11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs the port's ladder already requires. Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`polished-blackstone-brick-wall-inventory.log`) |
+| Red | **113 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **115 passed**, 0 failed (`polished-blackstone-brick-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`polished-blackstone-brick-wall-lint.log`, copied to `sdk-clippy.log`; first attempt EXIT:1 on one fmt line join in the new test, fixed and re-run) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`polished-blackstone-brick-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from `ports/securitycraft`) | `0.2.36 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`polished-blackstone-brick-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`polished-blackstone-brick-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`polished-blackstone-brick-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-7ad9ea37dc37 built`, EXIT 0 (`polished-blackstone-brick-wall-launcher-build.log`) |
+| In-game PASS (phases 1–45) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-polished-blackstone-brick-wall-default.log`, copy in `repin-11cd443/`) after the reach-flake tidy below |
+| `SELFTEST=polished-blackstone-brick-wall` | **FAIL + `EXIT:1`** at phase 45 (`securitycraft-e2e/e2e-11cd443-selftest-polished-blackstone-brick-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 45 quoted from the default leg:
+
+```
+vanilla polished blackstone brick wall before: minecraft:polished_blackstone_brick_wall / minecraft:polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+polished blackstone brick wall after the reinforcer: securitycraft:reinforced_polished_blackstone_brick_wall / securitycraft:reinforced_polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-polished-blackstone-brick-wall: a placed vanilla polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_polished_blackstone_brick_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`,
+`west=none`) are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase
+31 (mossy cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall),
+phase 34 (end stone-brick wall), phase 35 (andesite wall), phase 36 (blackstone wall), phase 37
+(brick wall), phase 38 (cobbled deepslate wall), phase 39 (deepslate brick wall), phase 40
+(deepslate tile wall), phase 41 (diorite wall), phase 42 (granite wall), phase 43 (mud brick
+wall), phase 44 (nether brick wall) and every earlier phase stay green in the same leg.
+`SELFTEST=polished-blackstone-brick-wall` inverts `north` and fails exactly there: "expected
+north NOT to be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed
+`ctl block` state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot
+assertion is unchanged and green in the same PASS leg.
+
+**Recorded harness tidy (reach flake, not a gameplay change).** The default leg flaked four
+times under the loaded slot table before passing, all in the pre-existing wall rigs (phases
+30–31), never in the new phase 45: the teleport spot has no floor, so the falling player drifts
+out of reach (`block … is 6.0/6.6 blocks away, out of reach (5.0)`) or loses face visibility
+under load — the slice-25 flake shape. The four failed runs are preserved as
+`polished-blackstone-brick-wall-default-flake{1,2,3,4}.log` in
+`../_shared/evidence/securitycraft/` (flake 4 is the first fix attempt: a floor at wall-base
+height raised the eye so the ray clipped the rig's above-wall stone). The final fix sets one
+stone two blocks below each wall phase's teleport spot (phases 30–45; south-west diagonal of
+the wall, so no wall connection changes), stopping the fall at wall-face eye height; no
+assertion, state, or conversion changed. The canonical PASS/FAIL verdict logs are from the
+tidied harness.
+
+**Recorded evidence tidy (not a gameplay result).** The same duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical, 83,144 B, sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48`, to
+`slot-default-capture-12.log`) was again present; it was renamed to
+`slot-default-capture-13.log`, following slices 23–36. The canonical PASS/FAIL verdict logs are
+untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_polished_blackstone_brick_wall` block/item → `minecraft:polished_blackstone_brick_wall` conversion | **tested** — phase 45 (in-game at `11cd443`), inverted by `SELFTEST=polished-blackstone-brick-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 45: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla polished blackstone brick wall) | **unit test** `a_polished_blackstone_brick_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `polished-blackstone-brick-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35, blackstone wall phase 36, brick wall phase 37, cobbled deepslate wall phase 38, deepslate brick wall phase 39, deepslate tile wall phase 40, diorite wall phase 41, granite wall phase 42, mud brick wall phase 43, nether brick wall phase 44 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.36**, **208,588 B**, SHA-256
+`29f76c61158f0b2e7d5f1b36e4c7cc5682be557cc38aae5b89685df116450728`, **361 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.35 (`c2c7247b…8391`, 204,985 B, 352 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue. (The
+harness floor tidy touches only `tools/e2e.sh`, which is not packed; the package sha above is
+the twice-built artifact verified before the e2e legs.)
+
+### Deviations recorded by this slice
+
+1. **The jar's polished blackstone brick wall recipes are not carried**, exactly as for the other
+   walls: they need `securitycraft:reinforced_polished_blackstone_bricks`, the separate cube
+   block (not yet carried); the reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.35: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by a stash that is not
+   saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the earlier walls.
+4. **Harness floor under the wall teleport spots** (phases 30–45): one diagonal stone two
+   blocks below the tp point, stopping the fall at wall-face eye height. Recorded above with
+   its four flake logs; no gameplay assertion changed.
+
+### Changelog (0.2.36)
+
+> The polished blackstone brick wall pair is carried and proven in game at pin `11cd443`: the
+> jar's nine-way multipart blockstate, four leaf meshes, item model and loot table (zero
+> `builtin/entity`, parents into the carried wall template chain), a twenty-fourth conversion
+> pair copying all six wall properties in canonical order, and the tool-gated block-scoped tool
+> part bound to both ids. Phase 45 converts a placed
+> `minecraft:polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_polished_blackstone_brick_wall` with all six values read from
+> parsed `ctl block`, inverted by `SELFTEST=polished-blackstone-brick-wall`; phases 30–44 and
+> all earlier phases stay green in the same leg. Version 0.2.36.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+**Family:** the **polished blackstone wall pair** (`reinforced_polished_blackstone_wall` →
+`minecraft:polished_blackstone_wall`), the next remaining jar wall in the jar's lang/alphabetical
+wall order (…, polished blackstone brick (carried, phase 45), **polished blackstone**, polished
+deepslate, …) and the same gap line *"the whole reinforced-block family"* (9 jar walls remain
+after this slice; verified from the jar during this slice's inventory walk: lang-order remaining
+walls are reinforced_polished_blackstone_wall, reinforced_polished_deepslate_wall,
+reinforced_polished_tuff_wall, reinforced_prismarine_wall,
+reinforced_red_nether_brick_wall, reinforced_red_sandstone_wall,
+reinforced_sandstone_wall, reinforced_tuff_brick_wall, reinforced_tuff_wall). Tier **deep**,
+same conversion shape; no renderer, block entity or hook kind expected. Gate first: inventory
+the jar's polished blackstone wall meshes (leaf parents into the carried
+`template_reinforced_wall_*` chain), confirm zero `builtin/entity` and the 26.3 six-property
+schema (324 states), stopping with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place
+`minecraft:polished_blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 45's cell, do not
+recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
+reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
+`ctl block`; a new `SELFTEST=polished-blackstone-wall` must invert `north` and end `EXIT:1`. The
+polished blackstone brick wall phase 45 and the earlier pairs must stay green in the same leg.

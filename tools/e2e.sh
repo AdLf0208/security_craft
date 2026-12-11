@@ -109,6 +109,7 @@
 #   SELFTEST=granite-wall tools/e2e.sh # phase 42 expects north NOT to be copied: exit 1
 #   SELFTEST=mud-brick-wall tools/e2e.sh # phase 43 expects north NOT to be copied: exit 1
 #   SELFTEST=nether-brick-wall tools/e2e.sh # phase 44 expects north NOT to be copied: exit 1
+#   SELFTEST=polished-blackstone-brick-wall tools/e2e.sh # phase 45 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2240,6 +2241,11 @@ ctl command "setblock $WALL_X $((WALL_Y+1)) $WALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $WALL_X $WALL_Y $WALL_Z minecraft:cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 # A floor under the west vantage keeps the player in reach (the fence rig's lesson).
 ctl command "setblock $((WALL_X-2)) $((WALL_Y-1)) $WALL_Z minecraft:stone" >/dev/null
+# Floor two blocks under the teleport spot (south-west diagonal of the wall,
+# so no wall connection changes; stops the fall at wall-face eye height):
+# without it the player keeps falling between the tp and the interact under
+# load and the reach check flakes (slice-25 flake).
+ctl command "setblock $((WALL_X-1)) $((WALL_Y-2)) $((WALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla wall before: $(block_name "$WALL_X" "$WALL_Y" "$WALL_Z") / $(block_state "$WALL_X" "$WALL_Y" "$WALL_Z")"
 [ "$(block_name "$WALL_X" "$WALL_Y" "$WALL_Z")" = minecraft:cobblestone_wall ] \
@@ -2285,6 +2291,7 @@ ctl command "setblock $MWALL_X $MWALL_Y $((MWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $MWALL_X $((MWALL_Y+1)) $MWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $MWALL_X $MWALL_Y $MWALL_Z minecraft:mossy_cobblestone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((MWALL_X-2)) $((MWALL_Y-1)) $MWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((MWALL_X-1)) $((MWALL_Y-2)) $((MWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla mossy wall before: $(block_name "$MWALL_X" "$MWALL_Y" "$MWALL_Z") / $(block_state "$MWALL_X" "$MWALL_Y" "$MWALL_Z")"
 [ "$(block_name "$MWALL_X" "$MWALL_Y" "$MWALL_Z")" = minecraft:mossy_cobblestone_wall ] \
@@ -2331,6 +2338,7 @@ ctl command "setblock $SWALL_X $SWALL_Y $((SWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $SWALL_X $((SWALL_Y+1)) $SWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $SWALL_X $SWALL_Y $SWALL_Z minecraft:mossy_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((SWALL_X-2)) $((SWALL_Y-1)) $SWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((SWALL_X-1)) $((SWALL_Y-2)) $((SWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla mossy stone-brick wall before: $(block_name "$SWALL_X" "$SWALL_Y" "$SWALL_Z") / $(block_state "$SWALL_X" "$SWALL_Y" "$SWALL_Z")"
 [ "$(block_name "$SWALL_X" "$SWALL_Y" "$SWALL_Z")" = minecraft:mossy_stone_brick_wall ] \
@@ -2381,6 +2389,7 @@ ctl command "setblock $BWALL_X $BWALL_Y $((BWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $BWALL_X $((BWALL_Y+1)) $BWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $BWALL_X $BWALL_Y $BWALL_Z minecraft:stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((BWALL_X-2)) $((BWALL_Y-1)) $BWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BWALL_X-1)) $((BWALL_Y-2)) $((BWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla stone-brick wall before: $(block_name "$BWALL_X" "$BWALL_Y" "$BWALL_Z") / $(block_state "$BWALL_X" "$BWALL_Y" "$BWALL_Z")"
 [ "$(block_name "$BWALL_X" "$BWALL_Y" "$BWALL_Z")" = minecraft:stone_brick_wall ] \
@@ -2430,6 +2439,7 @@ ctl command "setblock $EWALL_X $EWALL_Y $((EWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $EWALL_X $((EWALL_Y+1)) $EWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $EWALL_X $EWALL_Y $EWALL_Z minecraft:end_stone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((EWALL_X-2)) $((EWALL_Y-1)) $EWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((EWALL_X-1)) $((EWALL_Y-2)) $((EWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla end stone-brick wall before: $(block_name "$EWALL_X" "$EWALL_Y" "$EWALL_Z") / $(block_state "$EWALL_X" "$EWALL_Y" "$EWALL_Z")"
 [ "$(block_name "$EWALL_X" "$EWALL_Y" "$EWALL_Z")" = minecraft:end_stone_brick_wall ] \
@@ -2479,6 +2489,7 @@ ctl command "setblock $AWALL_X $AWALL_Y $((AWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $AWALL_X $((AWALL_Y+1)) $AWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $AWALL_X $AWALL_Y $AWALL_Z minecraft:andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((AWALL_X-2)) $((AWALL_Y-1)) $AWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((AWALL_X-1)) $((AWALL_Y-2)) $((AWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla andesite wall before: $(block_name "$AWALL_X" "$AWALL_Y" "$AWALL_Z") / $(block_state "$AWALL_X" "$AWALL_Y" "$AWALL_Z")"
 [ "$(block_name "$AWALL_X" "$AWALL_Y" "$AWALL_Z")" = minecraft:andesite_wall ] \
@@ -2529,6 +2540,7 @@ ctl command "setblock $BWALL_X $BWALL_Y $((BWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $BWALL_X $((BWALL_Y+1)) $BWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $BWALL_X $BWALL_Y $BWALL_Z minecraft:blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((BWALL_X-2)) $((BWALL_Y-1)) $BWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BWALL_X-1)) $((BWALL_Y-2)) $((BWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla blackstone wall before: $(block_name "$BWALL_X" "$BWALL_Y" "$BWALL_Z") / $(block_state "$BWALL_X" "$BWALL_Y" "$BWALL_Z")"
 [ "$(block_name "$BWALL_X" "$BWALL_Y" "$BWALL_Z")" = minecraft:blackstone_wall ] \
@@ -2579,6 +2591,7 @@ ctl command "setblock $BRICKWALL_X $BRICKWALL_Y $((BRICKWALL_Z-1)) minecraft:sto
 ctl command "setblock $BRICKWALL_X $((BRICKWALL_Y+1)) $BRICKWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $BRICKWALL_X $BRICKWALL_Y $BRICKWALL_Z minecraft:brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((BRICKWALL_X-2)) $((BRICKWALL_Y-1)) $BRICKWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BRICKWALL_X-1)) $((BRICKWALL_Y-2)) $((BRICKWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla brick wall before: $(block_name "$BRICKWALL_X" "$BRICKWALL_Y" "$BRICKWALL_Z") / $(block_state "$BRICKWALL_X" "$BRICKWALL_Y" "$BRICKWALL_Z")"
 [ "$(block_name "$BRICKWALL_X" "$BRICKWALL_Y" "$BRICKWALL_Z")" = minecraft:brick_wall ] \
@@ -2630,6 +2643,7 @@ ctl command "setblock $CDWALL_X $CDWALL_Y $((CDWALL_Z-1)) minecraft:stone" >/dev
 ctl command "setblock $CDWALL_X $((CDWALL_Y+1)) $CDWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $CDWALL_X $CDWALL_Y $CDWALL_Z minecraft:cobbled_deepslate_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((CDWALL_X-2)) $((CDWALL_Y-1)) $CDWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((CDWALL_X-1)) $((CDWALL_Y-2)) $((CDWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla cobbled deepslate wall before: $(block_name "$CDWALL_X" "$CDWALL_Y" "$CDWALL_Z") / $(block_state "$CDWALL_X" "$CDWALL_Y" "$CDWALL_Z")"
 [ "$(block_name "$CDWALL_X" "$CDWALL_Y" "$CDWALL_Z")" = minecraft:cobbled_deepslate_wall ] \
@@ -2682,6 +2696,7 @@ ctl command "setblock $DBWALL_X $DBWALL_Y $((DBWALL_Z-1)) minecraft:stone" >/dev
 ctl command "setblock $DBWALL_X $((DBWALL_Y+1)) $DBWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $DBWALL_X $DBWALL_Y $DBWALL_Z minecraft:deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((DBWALL_X-2)) $((DBWALL_Y-1)) $DBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((DBWALL_X-1)) $((DBWALL_Y-2)) $((DBWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla deepslate brick wall before: $(block_name "$DBWALL_X" "$DBWALL_Y" "$DBWALL_Z") / $(block_state "$DBWALL_X" "$DBWALL_Y" "$DBWALL_Z")"
 [ "$(block_name "$DBWALL_X" "$DBWALL_Y" "$DBWALL_Z")" = minecraft:deepslate_brick_wall ] \
@@ -2735,6 +2750,7 @@ ctl command "setblock $DTWALL_X $DTWALL_Y $((DTWALL_Z-1)) minecraft:stone" >/dev
 ctl command "setblock $DTWALL_X $((DTWALL_Y+1)) $DTWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $DTWALL_X $DTWALL_Y $DTWALL_Z minecraft:deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((DTWALL_X-2)) $((DTWALL_Y-1)) $DTWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((DTWALL_X-1)) $((DTWALL_Y-2)) $((DTWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla deepslate tile wall before: $(block_name "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z") / $(block_state "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z")"
 [ "$(block_name "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z")" = minecraft:deepslate_tile_wall ] \
@@ -2786,6 +2802,7 @@ ctl command "setblock $DWALL_X $DWALL_Y $((DWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $DWALL_X $((DWALL_Y+1)) $DWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $DWALL_X $DWALL_Y $DWALL_Z minecraft:diorite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((DWALL_X-2)) $((DWALL_Y-1)) $DWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((DWALL_X-1)) $((DWALL_Y-2)) $((DWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla diorite wall before: $(block_name "$DWALL_X" "$DWALL_Y" "$DWALL_Z") / $(block_state "$DWALL_X" "$DWALL_Y" "$DWALL_Z")"
 [ "$(block_name "$DWALL_X" "$DWALL_Y" "$DWALL_Z")" = minecraft:diorite_wall ] \
@@ -2838,6 +2855,7 @@ ctl command "setblock $GWALL_X $GWALL_Y $((GWALL_Z-1)) minecraft:stone" >/dev/nu
 ctl command "setblock $GWALL_X $((GWALL_Y+1)) $GWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $GWALL_X $GWALL_Y $GWALL_Z minecraft:granite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((GWALL_X-2)) $((GWALL_Y-1)) $GWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((GWALL_X-1)) $((GWALL_Y-2)) $((GWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla granite wall before: $(block_name "$GWALL_X" "$GWALL_Y" "$GWALL_Z") / $(block_state "$GWALL_X" "$GWALL_Y" "$GWALL_Z")"
 [ "$(block_name "$GWALL_X" "$GWALL_Y" "$GWALL_Z")" = minecraft:granite_wall ] \
@@ -2890,6 +2908,7 @@ ctl command "setblock $MBWALL_X $MBWALL_Y $((MBWALL_Z-1)) minecraft:stone" >/dev
 ctl command "setblock $MBWALL_X $((MBWALL_Y+1)) $MBWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $MBWALL_X $MBWALL_Y $MBWALL_Z minecraft:mud_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((MBWALL_X-2)) $((MBWALL_Y-1)) $MBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((MBWALL_X-1)) $((MBWALL_Y-2)) $((MBWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla mud brick wall before: $(block_name "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z") / $(block_state "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")"
 [ "$(block_name "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")" = minecraft:mud_brick_wall ] \
@@ -2941,6 +2960,7 @@ ctl command "setblock $NBWALL_X $NBWALL_Y $((NBWALL_Z-1)) minecraft:stone" >/dev
 ctl command "setblock $NBWALL_X $((NBWALL_Y+1)) $NBWALL_Z minecraft:stone" >/dev/null
 ctl command "setblock $NBWALL_X $NBWALL_Y $NBWALL_Z minecraft:nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
 ctl command "setblock $((NBWALL_X-2)) $((NBWALL_Y-1)) $NBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((NBWALL_X-1)) $((NBWALL_Y-2)) $((NBWALL_Z+1)) minecraft:stone" >/dev/null
 ctl wait 4
 echo "vanilla nether brick wall before: $(block_name "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z") / $(block_state "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")"
 [ "$(block_name "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")" = minecraft:nether_brick_wall ] \
@@ -2968,6 +2988,59 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_nether_brick_state)"
 
 echo "PASS-nether-brick-wall: a placed vanilla nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_nether_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 45. THE SIX-PROPERTY POLISHED BLACKSTONE BRICK WALL PAIR: the next
+# remaining jar wall after phase 44 (the jar's wall ids walk in lang order:
+# ..., nether brick (carried, phase 44), polished blackstone brick,
+# polished blackstone, ...). The jar's blockstate is the same nine-way
+# multipart over `up` and the four sides' low/tall values, and its four leaf
+# meshes parent to the already-carried wall template chain (texture
+# `minecraft:block/polished_blackstone_bricks`). 26.3's
+# polished_blackstone_brick_wall declares the same six properties (324
+# states): east/north/south/west are three-valued (`low`/`none`/`tall`),
+# plus `up` and `waterlogged`. All six are copied. The rig mirrors phase
+# 44's solid same-height neighbours with the west side open for a clickable
+# face. SELFTEST=polished-blackstone-brick-wall inverts `north`.
+say "phase 45: the six-property polished blackstone brick wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 44's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+PBWALL_X=$NBWALL_X; PBWALL_Y=$NBWALL_Y; PBWALL_Z=$NBWALL_Z
+ctl command "setblock $((PBWALL_X+1)) $PBWALL_Y $PBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $PBWALL_X $PBWALL_Y $((PBWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $PBWALL_X $PBWALL_Y $((PBWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $PBWALL_X $((PBWALL_Y+1)) $PBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $PBWALL_X $PBWALL_Y $PBWALL_Z minecraft:polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((PBWALL_X-2)) $((PBWALL_Y-1)) $PBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((PBWALL_X-1)) $((PBWALL_Y-2)) $((PBWALL_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla polished blackstone brick wall before: $(block_name "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z") / $(block_state "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z")"
+[ "$(block_name "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z")" = minecraft:polished_blackstone_brick_wall ] \
+    || fail "the game refused the vanilla polished blackstone brick wall: $(block_state "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z")"
+ctl tp "$((PBWALL_X-1)).5" "$((PBWALL_Y+1))" "$((PBWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the polished blackstone brick wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla polished blackstone brick wall: $reply"
+ctl wait 6
+converted_polished_blackstone_brick_id=$(block_name "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z")
+converted_polished_blackstone_brick_state=$(block_state "$PBWALL_X" "$PBWALL_Y" "$PBWALL_Z")
+echo "polished blackstone brick wall after the reinforcer: $converted_polished_blackstone_brick_id / $converted_polished_blackstone_brick_state"
+if [ "$SELFTEST" = polished-blackstone-brick-wall ]; then
+    [ "$converted_polished_blackstone_brick_state" = "securitycraft:reinforced_polished_blackstone_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_polished_blackstone_brick_state)"
+fi
+[ "$converted_polished_blackstone_brick_id" = securitycraft:reinforced_polished_blackstone_brick_wall ] \
+    || fail "the polished blackstone brick wall did not convert to the reinforced counterpart ($converted_polished_blackstone_brick_id)"
+[ "$converted_polished_blackstone_brick_state" = "securitycraft:reinforced_polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_polished_blackstone_brick_state)"
+
+echo "PASS-polished-blackstone-brick-wall: a placed vanilla polished_blackstone_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_polished_blackstone_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
