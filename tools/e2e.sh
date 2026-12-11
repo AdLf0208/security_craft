@@ -107,6 +107,7 @@
 #   SELFTEST=deepslate-tile-wall tools/e2e.sh # phase 40 expects north NOT to be copied: exit 1
 #   SELFTEST=diorite-wall tools/e2e.sh # phase 41 expects north NOT to be copied: exit 1
 #   SELFTEST=granite-wall tools/e2e.sh # phase 42 expects north NOT to be copied: exit 1
+#   SELFTEST=mud-brick-wall tools/e2e.sh # phase 43 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2863,6 +2864,58 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_granite_state)"
 
 echo "PASS-granite-wall: a placed vanilla granite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_granite_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 43. THE SIX-PROPERTY MUD BRICK WALL PAIR: the next remaining jar wall after
+# phase 42 (the jar's wall ids walk in lang order: ..., granite (carried,
+# phase 42), mossy cobblestone (carried, phase 31), mossy stone-brick
+# (carried, phase 32), mud brick, nether brick, ...).
+# The jar's blockstate is the same nine-way multipart over `up` and the four
+# sides' low/tall values, and its four leaf meshes parent to the
+# already-carried wall template chain (texture `minecraft:block/mud_bricks`).
+# 26.3's mud_brick_wall declares the same six properties (324 states):
+# east/north/south/west are three-valued (`low`/`none`/`tall`), plus `up`
+# and `waterlogged`. All six are copied. The rig mirrors phase 30's solid
+# same-height neighbours with the west side open for a clickable face.
+# SELFTEST=mud-brick-wall inverts `north`.
+say "phase 43: the six-property mud brick wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 42's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+MBWALL_X=$GWALL_X; MBWALL_Y=$GWALL_Y; MBWALL_Z=$GWALL_Z
+ctl command "setblock $((MBWALL_X+1)) $MBWALL_Y $MBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $MBWALL_X $MBWALL_Y $((MBWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $MBWALL_X $MBWALL_Y $((MBWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $MBWALL_X $((MBWALL_Y+1)) $MBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $MBWALL_X $MBWALL_Y $MBWALL_Z minecraft:mud_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((MBWALL_X-2)) $((MBWALL_Y-1)) $MBWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla mud brick wall before: $(block_name "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z") / $(block_state "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")"
+[ "$(block_name "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")" = minecraft:mud_brick_wall ] \
+    || fail "the game refused the vanilla mud brick wall: $(block_state "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")"
+ctl tp "$((MBWALL_X-1)).5" "$((MBWALL_Y+1))" "$((MBWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the mud brick wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla mud brick wall: $reply"
+ctl wait 6
+converted_mud_brick_id=$(block_name "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")
+converted_mud_brick_state=$(block_state "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")
+echo "mud brick wall after the reinforcer: $converted_mud_brick_id / $converted_mud_brick_state"
+if [ "$SELFTEST" = mud-brick-wall ]; then
+    [ "$converted_mud_brick_state" = "securitycraft:reinforced_mud_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_mud_brick_state)"
+fi
+[ "$converted_mud_brick_id" = securitycraft:reinforced_mud_brick_wall ] \
+    || fail "the mud brick wall did not convert to the reinforced counterpart ($converted_mud_brick_id)"
+[ "$converted_mud_brick_state" = "securitycraft:reinforced_mud_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_mud_brick_state)"
+
+echo "PASS-mud-brick-wall: a placed vanilla mud_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_mud_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
