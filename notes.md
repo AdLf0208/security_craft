@@ -6148,27 +6148,197 @@ version string and this pair's nine new content entries plus its conversion rule
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
 
+## Slice 32 — the six-property deepslate tile wall pair — 0.2.31
+
+**Slice.** The verbatim `## Next slice` of slice 31: the **deepslate tile wall pair**
+(`reinforced_deepslate_tile_wall` → `minecraft:deepslate_tile_wall`), the next remaining jar
+wall in the jar's lang/alphabetical wall order, in the same conversion shape as phases 30–39,
+gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged).
+Class **content**, tier **deep**; the delivered shape is unchanged (one more conversion pair,
+static jar meshes, one pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new
+block entity, renderer, hook kind or re-tiering.
+
+**Respawn record.** The first agent on this slice died on a provider free-usage limit after the
+inventory, the red run and the green test/lint legs (06:12–06:27) and with the delivered package
+still the 0.2.30 bytes. A respawn agent re-verified those artifacts (inventory log, red
+103 passed / 2 failed, green 105 passed, lint exit 0 — all after the final source mtimes), added
+only the missing `SELFTEST=deepslate-tile-wall` header comment to `tools/e2e.sh`, and re-ran only
+the missing/stale legs: build ×2 + delivered copy, check/fits, verify/recipe gates, launcher
+build, and both in-game legs. No verified work was redone.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/
+loot filenames, the loot entry's `name`, the shaped recipe's result id and the lang line
+"Reinforced Deepslate Tile Wall" — is **`securitycraft:reinforced_deepslate_tile_wall`**,
+distinct from the jar's separate cube `reinforced_deepslate_tiles`
+("Reinforced Deepslate Tiles"). That is the id this slice carries and converts to/from
+`minecraft:deepslate_tile_wall`.
+
+**Gate first — no renderer gap.**
+[`deepslate-tile-wall-inventory.log`](../../_shared/evidence/securitycraft/deepslate-tile-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded); **zero `builtin/entity`** (0 hits in 7 files); every leaf
+parents to the **already-carried** `template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/deepslate_tiles` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:deepslate_tile_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no missing
+parent → proceeded (no `blocked(<symbol>)`). The same inventory walks the jar's 25 walls:
+10 carried before this slice, 15 remaining, in the jar's lang/alphabetical wall order
+(andesite, blackstone, brick, cobbled deepslate, cobblestone, deepslate brick, deepslate tile, …).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held eighteen pairs and `converted_properties` had no deepslate
+tile arm. Forwarded `cargo test --offline`
+([`deepslate-tile-wall-red.log`](../../_shared/evidence/securitycraft/deepslate-tile-wall-red.log)):
+**103 passed / 2 failed**, EXIT 101 — pair map `None` vs
+`Some("securitycraft:reinforced_deepslate_tile_wall")`; six-property copy left the bare id.
+
+```
+---- runtime::tests::a_deepslate_tile_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_deepslate_tile_wall_pair_converts_both_ways' panicked at src/runtime.rs:2557:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_deepslate_tile_wall")
+
+---- runtime::tests::converting_a_deepslate_tile_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_deepslate_tile_wall_copies_all_six_properties' panicked at src/runtime.rs:2572:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_deepslate_tile_wall"
+ right: "securitycraft:reinforced_deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+```
+
+`PAIRS` gained the nineteenth pair, both deepslate tile wall ids were added to the
+`WALL_PROPERTIES` arm, and the item and both wall ids were bound in `Hooks::register`.
+**105 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the nineteenth conversion pair
+  in both directions and the eleventh wall set copying all six properties in canonical order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:deepslate_tile_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/deepslate_tiles`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both deepslate tile wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy stone-brick,
+  stone-brick, end stone-brick, andesite, blackstone, brick, cobbled deepslate and deepslate brick walls.
+- **Harness**: `tools/e2e.sh` phase 40 — place
+  `minecraft:deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 39's cell, see
+  below), close any menu, convert with the carried reinforcer, assert the reinforced id and all six
+  values from parsed `ctl block`; `SELFTEST=deepslate-tile-wall` inverts `north` and ends
+  `EXIT:1` (below).
+- **Version**: bumped to **0.2.31** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.31)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner — the logs say
+"forwarding … to the remote runner", or a local slot where the runner kept it) and set **only**
+for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs the port's ladder already requires. Logs in `../_shared/evidence/securitycraft/`
+(canonical e2e copies in `../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`deepslate-tile-wall-inventory.log`) |
+| Red | **103 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **105 passed**, 0 failed (`deepslate-tile-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`deepslate-tile-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`deepslate-tile-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd443…` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`) | `0.2.31 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`deepslate-tile-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`deepslate-tile-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`deepslate-tile-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-7e173f38e67d built`, EXIT 0 (`deepslate-tile-wall-launcher-build.log`; two earlier attempts were refused with EXIT:10 while other agents' native builds held the launcher lock, then succeeded) |
+| In-game PASS (phases 1–40) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-deepslate-tile-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=deepslate-tile-wall` | **FAIL + `EXIT:1`** at phase 40 (`securitycraft-e2e/e2e-11cd443-selftest-deepslate-tile-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 40 quoted from the default leg:
+
+```
+vanilla deepslate tile wall before: minecraft:deepslate_tile_wall / minecraft:deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+deepslate tile wall after the reinforcer: securitycraft:reinforced_deepslate_tile_wall / securitycraft:reinforced_deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-deepslate-tile-wall: a placed vanilla deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_deepslate_tile_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`, `west=none`)
+are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase 31 (mossy
+cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall), phase 34
+(end stone-brick wall), phase 35 (andesite wall), phase 36 (blackstone wall), phase 37 (brick wall),
+phase 38 (cobbled deepslate wall), phase 39 (deepslate brick wall) and every earlier phase stay
+green in the same leg. `SELFTEST=deepslate-tile-wall` inverts `north` and fails exactly there:
+"expected north NOT to be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is
+parsed `ctl block` state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot
+assertion is unchanged and green in the same PASS leg. Neither in-game leg flaked on this slice:
+both reached phase 40 on their first run.
+
+**Recorded contention (not hidden).** The first two launcher-build attempts were refused by the
+launcher (`EXIT:10`, "A native build or cache cleanup is running") because other agents'
+`native-build` runs held the launcher lock. The build was retried only after the lock cleared
+(`native-11cd443-7e173f38e67d built`, EXIT 0). No gameplay claim rests on the refused attempts.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_deepslate_tile_wall` block/item → `minecraft:deepslate_tile_wall` conversion | **tested** — phase 40 (in-game at `11cd443`), inverted by `SELFTEST=deepslate-tile-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 40: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla deepslate tile wall) | **unit test** `a_deepslate_tile_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `deepslate-tile-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35, blackstone wall phase 36, brick wall phase 37, cobbled deepslate wall phase 38, deepslate brick wall phase 39 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.31**, **192,630 B**, SHA-256
+`3d4b728ef5dd5b2e1951fe8272a36a50b4b1054a440b01e37064cb3e361990e8`, **316 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.30 (`5ac3cf6b…c12bd`, 189,391 B, 307 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's deepslate tile wall recipe is not carried**, exactly as for the other walls: it
+   needs `securitycraft:reinforced_deepslate_tiles`, the separate cube block (not yet carried);
+   the reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.30: simple reinforced blocks have
+   no block entity, so upstream's save→set→load-back is approximated by a stash that is not saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the earlier walls.
+
+### Changelog (0.2.31)
+
+> The deepslate tile wall pair is carried and proven in game at pin `11cd443`: the jar's nine-way
+> multipart blockstate, four leaf meshes, item model and loot table (zero `builtin/entity`,
+> parents into the carried wall template chain), a nineteenth conversion pair copying all six wall
+> properties in canonical order, and the tool-gated block-scoped tool part bound to both ids.
+> Phase 40 converts a placed
+> `minecraft:deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_deepslate_tile_wall` with all six values read from parsed `ctl block`,
+> inverted by `SELFTEST=deepslate-tile-wall`; phases 30–39 and all earlier phases stay green in the
+> same leg. Version 0.2.31.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
+
 ## Next slice
 
-**Family:** the **deepslate tile wall pair** (`reinforced_deepslate_tile_wall` →
-`minecraft:deepslate_tile_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
-order (…, cobbled deepslate, cobblestone (carried, phase 30), deepslate brick (carried, phase 39),
-**deepslate tile**, diorite, …) and the same gap line *"the whole reinforced-block family"*
-(15 jar walls remain after this slice; deepslate tile's jar blockstate/model/loot filenames,
-loot `name`, lang line "Reinforced Deepslate Tile Wall" and leaf texture
-`minecraft:block/deepslate_tiles` spot-verified during this slice's walk, distinct from the jar's
-separate cube `reinforced_deepslate_tiles`). Tier **deep**, same conversion shape; no renderer,
-block entity or hook kind expected. Gate first: inventory the jar's deepslate tile wall meshes
+**Family:** the **diorite wall pair** (`reinforced_diorite_wall` →
+`minecraft:diorite_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
+order (…, deepslate brick (carried, phase 39), deepslate tile (carried, phase 40),
+**diorite**, end stone-brick (carried, phase 34), granite, …) and the same gap line *"the whole
+reinforced-block family"* (14 jar walls remain after this slice; diorite's jar
+blockstate/model/loot filenames, loot `name`, lang line "Reinforced Diorite Wall" and leaf texture
+`minecraft:block/diorite` verified from the jar during this slice's walk, distinct from the jar's
+separate cube `reinforced_diorite`). Tier **deep**, same conversion shape; no renderer,
+block entity or hook kind expected. Gate first: inventory the jar's diorite wall meshes
 (leaf parents into the carried `template_reinforced_wall_*` chain), confirm zero `builtin/entity`
 and the 26.3 six-property schema (324 states), stopping with `blocked(<symbol>)` if a renderer
 is needed.
 
 **In-game assertion that would prove it:** place
-`minecraft:deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
-with the same solid-neighbour rig (west open for a clickable face; reuse phase 39's cell, do not
+`minecraft:diorite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 40's cell, do not
 recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
-`ctl block`; a new `SELFTEST=deepslate-tile-wall` must invert `north` and end `EXIT:1`. The deepslate
-brick wall phase 39 and the earlier pairs must stay green in the same leg.
+`ctl block`; a new `SELFTEST=diorite-wall` must invert `north` and end `EXIT:1`. The deepslate
+tile wall phase 40 and the earlier pairs must stay green in the same leg.
 
 

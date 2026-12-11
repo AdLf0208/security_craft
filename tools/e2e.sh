@@ -104,6 +104,7 @@
 #   SELFTEST=brick-wall tools/e2e.sh # phase 37 expects north NOT to be copied: exit 1
 #   SELFTEST=cobbled-deepslate-wall tools/e2e.sh # phase 38 expects north NOT to be copied: exit 1
 #   SELFTEST=deepslate-brick-wall tools/e2e.sh # phase 39 expects north NOT to be copied: exit 1
+#   SELFTEST=deepslate-tile-wall tools/e2e.sh # phase 40 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2704,6 +2705,59 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_deepslate_brick_state)"
 
 echo "PASS-deepslate-brick-wall: a placed vanilla deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_deepslate_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 40. THE SIX-PROPERTY DEEPSLATE TILE WALL PAIR: the next remaining jar
+# wall after phase 39 (the jar's wall ids walk alphabetically: andesite,
+# blackstone, brick, cobbled deepslate, cobblestone, deepslate brick,
+# deepslate tile, ...).
+# The jar's blockstate is the same nine-way multipart over `up` and the four
+# sides' low/tall values, and its four leaf meshes parent to the
+# already-carried wall template chain (texture
+# `minecraft:block/deepslate_tiles`). 26.3's deepslate tile wall declares
+# the same six properties (324 states): east/north/south/west are
+# three-valued (`low`/`none`/`tall`), plus `up` and `waterlogged`. All six
+# are copied. The rig mirrors phase 30's solid same-height neighbours with
+# the west side open for a clickable face. SELFTEST=deepslate-tile-wall
+# inverts `north`.
+say "phase 40: the six-property deepslate tile wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 39's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+DTWALL_X=$DBWALL_X; DTWALL_Y=$DBWALL_Y; DTWALL_Z=$DBWALL_Z
+ctl command "setblock $((DTWALL_X+1)) $DTWALL_Y $DTWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $DTWALL_X $DTWALL_Y $((DTWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $DTWALL_X $DTWALL_Y $((DTWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $DTWALL_X $((DTWALL_Y+1)) $DTWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $DTWALL_X $DTWALL_Y $DTWALL_Z minecraft:deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((DTWALL_X-2)) $((DTWALL_Y-1)) $DTWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla deepslate tile wall before: $(block_name "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z") / $(block_state "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z")"
+[ "$(block_name "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z")" = minecraft:deepslate_tile_wall ] \
+    || fail "the game refused the vanilla deepslate tile wall: $(block_state "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z")"
+ctl tp "$((DTWALL_X-1)).5" "$((DTWALL_Y+1))" "$((DTWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the deepslate tile wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla deepslate tile wall: $reply"
+ctl wait 6
+converted_deepslate_tile_id=$(block_name "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z")
+converted_deepslate_tile_state=$(block_state "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z")
+echo "deepslate tile wall after the reinforcer: $converted_deepslate_tile_id / $converted_deepslate_tile_state"
+if [ "$SELFTEST" = deepslate-tile-wall ]; then
+    [ "$converted_deepslate_tile_state" = "securitycraft:reinforced_deepslate_tile_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_deepslate_tile_state)"
+fi
+[ "$converted_deepslate_tile_id" = securitycraft:reinforced_deepslate_tile_wall ] \
+    || fail "the deepslate tile wall did not convert to the reinforced counterpart ($converted_deepslate_tile_id)"
+[ "$converted_deepslate_tile_state" = "securitycraft:reinforced_deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_deepslate_tile_state)"
+
+echo "PASS-deepslate-tile-wall: a placed vanilla deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_deepslate_tile_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
