@@ -26,6 +26,7 @@
     "securitycraft:reinforced_brick_wall",
     "securitycraft:reinforced_cobbled_deepslate_wall",
     "securitycraft:reinforced_deepslate_brick_wall",
-    "securitycraft:reinforced_deepslate_tile_wall"
+    "securitycraft:reinforced_deepslate_tile_wall",
+    "securitycraft:reinforced_diorite_wall"
   ]
 }
