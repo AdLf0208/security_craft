@@ -722,6 +722,8 @@ impl Hooks for Mod {
         r.item_part(brick_wall, ReinforcedItem);
         let cobbled_deepslate_wall = r.item_key(support::REINFORCED_COBBLED_DEEPSLATE_WALL);
         r.item_part(cobbled_deepslate_wall, ReinforcedItem);
+        let deepslate_brick_wall = r.item_key(support::REINFORCED_DEEPSLATE_BRICK_WALL);
+        r.item_part(deepslate_brick_wall, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
@@ -770,6 +772,10 @@ impl Hooks for Mod {
         let reinforced_cobbled_deepslate_wall =
             r.block_key(support::REINFORCED_COBBLED_DEEPSLATE_WALL);
         r.block_part(reinforced_cobbled_deepslate_wall, Wall);
+        let vanilla_deepslate_brick_wall = r.block_key("minecraft:deepslate_brick_wall");
+        r.block_part(vanilla_deepslate_brick_wall, Wall);
+        let reinforced_deepslate_brick_wall = r.block_key(support::REINFORCED_DEEPSLATE_BRICK_WALL);
+        r.block_part(reinforced_deepslate_brick_wall, Wall);
     }
 
     /// `/securitycraft info|code|owner`: the harness controls this slice's e2e needs (a headless

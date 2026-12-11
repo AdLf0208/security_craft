@@ -5975,26 +5975,200 @@ version string and this pair's nine new content entries plus its conversion rule
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
 
+## Slice 31 — the six-property deepslate brick wall pair — 0.2.30
+
+**Slice.** The verbatim `## Next slice` of slice 30: the **deepslate brick wall pair**
+(`reinforced_deepslate_brick_wall` → `minecraft:deepslate_brick_wall`), the next remaining jar
+wall in the jar's lang/alphabetical wall order, in the same conversion shape as phases 30–38,
+gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged).
+Class **content**, tier **deep**; the delivered shape is unchanged (one more conversion pair,
+static jar meshes, one pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new
+block entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/
+loot filenames, the loot entry's `name`, the shaped recipe's result id and the lang line
+"Reinforced Deepslate Brick Wall" — is **`securitycraft:reinforced_deepslate_brick_wall`**,
+distinct from the jar's separate cube `reinforced_deepslate_bricks`
+("Reinforced Deepslate Bricks"). That is the id this slice carries and converts to/from
+`minecraft:deepslate_brick_wall`.
+
+**Gate first — no renderer gap.**
+[`deepslate-brick-wall-inventory.log`](../../_shared/evidence/securitycraft/deepslate-brick-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded); **zero `builtin/entity`** (0 hits in 7 files); every leaf
+parents to the **already-carried** `template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/deepslate_bricks` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:deepslate_brick_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no missing
+parent → proceeded (no `blocked(<symbol>)`). The same inventory walks the jar's 25 walls:
+9 carried before this slice, 16 remaining, in the jar's lang/alphabetical wall order
+(andesite, blackstone, brick, cobbled deepslate, cobblestone, deepslate brick, …).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held seventeen pairs and `converted_properties` had no deepslate
+brick arm. Forwarded `cargo test --offline`
+([`deepslate-brick-wall-red.log`](../../_shared/evidence/securitycraft/deepslate-brick-wall-red.log)):
+**101 passed / 2 failed**, EXIT 101 — pair map `None` vs
+`Some("securitycraft:reinforced_deepslate_brick_wall")`; six-property copy left the bare id.
+
+```
+---- runtime::tests::a_deepslate_brick_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_deepslate_brick_wall_pair_converts_both_ways' panicked at src/runtime.rs:2507:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_deepslate_brick_wall")
+
+---- runtime::tests::converting_a_deepslate_brick_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_deepslate_brick_wall_copies_all_six_properties' panicked at src/runtime.rs:2522:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_deepslate_brick_wall"
+ right: "securitycraft:reinforced_deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+
+test result: FAILED. 101 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` gained the eighteenth pair, both deepslate brick wall ids were added to the
+`WALL_PROPERTIES` arm, and the item and both wall ids were bound in `Hooks::register`.
+**103 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the eighteenth conversion pair
+  in both directions and the tenth wall set copying all six properties in canonical order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:deepslate_brick_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/deepslate_bricks`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both deepslate brick wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy stone-brick,
+  stone-brick, end stone-brick, andesite, blackstone, brick and cobbled deepslate walls.
+- **Harness**: `tools/e2e.sh` phase 39 — place
+  `minecraft:deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 38's cell, see
+  below), close any menu, convert with the carried reinforcer, assert the reinforced id and all six
+  values from parsed `ctl block`; `SELFTEST=deepslate-brick-wall` inverts `north` and ends
+  `EXIT:1` (below).
+- **Version**: bumped to **0.2.30** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.30)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner — the logs say
+"forwarding … to the remote runner") and set **only** for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs the port's ladder already requires. Logs in `../_shared/evidence/securitycraft/`
+(canonical e2e copies in `../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`deepslate-brick-wall-inventory.log`) |
+| Red | **101 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **103 passed**, 0 failed (`deepslate-brick-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`deepslate-brick-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`deepslate-brick-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd443…` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`) | `0.2.30 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`deepslate-brick-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`deepslate-brick-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`deepslate-brick-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-08ea6242f6a2 built`, EXIT 0 (`deepslate-brick-wall-launcher-build.log`) |
+| In-game PASS (phases 1–39) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-deepslate-brick-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=deepslate-brick-wall` | **FAIL + `EXIT:1`** at phase 39 (`securitycraft-e2e/e2e-11cd443-selftest-deepslate-brick-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 39 quoted from the default leg:
+
+```
+vanilla deepslate brick wall before: minecraft:deepslate_brick_wall / minecraft:deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+deepslate brick wall after the reinforcer: securitycraft:reinforced_deepslate_brick_wall / securitycraft:reinforced_deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-deepslate-brick-wall: a placed vanilla deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_deepslate_brick_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`, `west=none`)
+are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase 31 (mossy
+cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall), phase 34
+(end stone-brick wall), phase 35 (andesite wall), phase 36 (blackstone wall), phase 37 (brick wall),
+phase 38 (cobbled deepslate wall) and every earlier phase stay green in the same leg.
+`SELFTEST=deepslate-brick-wall` inverts `north` and fails exactly there: "expected north NOT to
+be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed `ctl block` state,
+stated explicitly; the leg's pre-existing phase-18 disguise screenshot assertion is unchanged and
+green in the same PASS leg.
+
+**Recorded evidence tidy (not a gameplay result).** The first
+`check-e2e-logs.py securitycraft --strict` run after the legs failed on
+`repin-11cd443/e2e-default-slot.log` (no `EXIT:` line). It is byte-identical (83,144 B, sha256
+`40019c04…`) to the already-renamed truncated captures `slot-default-capture.log` /
+`slot-default-truncated.log` / `slot-default-capture-2.log` / `slot-default-capture-3.log` /
+`slot-default-capture-4.log` / `slot-default-capture-5.log` / `slot-default-capture-6.log` /
+`slot-default-capture-7.log` — a duplicate again reintroduced — so it was renamed to
+`slot-default-capture-8.log`, following slices 23–30. The canonical PASS/FAIL verdict logs are
+untouched, and the gate is then green.
+
+**Recorded flake (not hidden).** The first default leg flaked at phase 26 (oak log "no face of
+block [31, 101, 14] is visible from here: minecraft:stone at [31, 100, 14] is in the way" — the
+known slice-25 vantage flake) and never reached phase 39; that log was overwritten by the re-run,
+which reached phase 39 and passed (`EXIT:0`, canonical log above). The `SELFTEST` leg was
+unaffected.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_deepslate_brick_wall` block/item → `minecraft:deepslate_brick_wall` conversion | **tested** — phase 39 (in-game at `11cd443`), inverted by `SELFTEST=deepslate-brick-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 39: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla deepslate brick wall) | **unit test** `a_deepslate_brick_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `deepslate-brick-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35, blackstone wall phase 36, brick wall phase 37, cobbled deepslate wall phase 38 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.30**, **189,391 B**, SHA-256
+`5ac3cf6b73da06c2922605aea1bcf0d4e0a7a106543ea80c7db5f54c35ac12bd`, **307 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.29 (`be3cb682…03d`, 186,148 B, 298 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's deepslate brick wall recipe is not carried**, exactly as for the other walls: it
+   needs `securitycraft:reinforced_deepslate_bricks`, the separate cube block (not yet carried);
+   the reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.29: simple reinforced blocks have
+   no block entity, so upstream's save→set→load-back is approximated by a stash that is not saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the earlier walls.
+
+### Changelog (0.2.30)
+
+> The deepslate brick wall pair is carried and proven in game at pin `11cd443`: the jar's nine-way
+> multipart blockstate, four leaf meshes, item model and loot table (zero `builtin/entity`,
+> parents into the carried wall template chain), an eighteenth conversion pair copying all six wall
+> properties in canonical order, and the tool-gated block-scoped tool part bound to both ids.
+> Phase 39 converts a placed
+> `minecraft:deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_deepslate_brick_wall` with all six values read from parsed `ctl block`,
+> inverted by `SELFTEST=deepslate-brick-wall`; phases 30–38 and all earlier phases stay green in the
+> same leg. Version 0.2.30.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
+
 ## Next slice
 
-**Family:** the **deepslate brick wall pair** (`reinforced_deepslate_brick_wall` →
-`minecraft:deepslate_brick_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
-order (…, cobbled deepslate, cobblestone (carried, phase 30), **deepslate brick**, deepslate tile, …)
-and the same gap line *"the whole reinforced-block family"* (16 jar walls remain after this slice;
-deepslate brick's jar blockstate/model/loot filenames, loot `name`, lang line "Reinforced
-Deepslate Brick Wall" and leaf texture `minecraft:block/deepslate_bricks` spot-verified during this
-slice's walk, distinct from the jar's separate cube `reinforced_deepslate_bricks`). Tier **deep**,
-same conversion shape; no renderer, block entity or hook kind expected. Gate first: inventory the
-jar's deepslate brick wall meshes (leaf parents into the carried `template_reinforced_wall_*`
-chain), confirm zero `builtin/entity` and the 26.3 six-property schema (324 states), stopping with
-`blocked(<symbol>)` if a renderer is needed.
+**Family:** the **deepslate tile wall pair** (`reinforced_deepslate_tile_wall` →
+`minecraft:deepslate_tile_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
+order (…, cobbled deepslate, cobblestone (carried, phase 30), deepslate brick (carried, phase 39),
+**deepslate tile**, diorite, …) and the same gap line *"the whole reinforced-block family"*
+(15 jar walls remain after this slice; deepslate tile's jar blockstate/model/loot filenames,
+loot `name`, lang line "Reinforced Deepslate Tile Wall" and leaf texture
+`minecraft:block/deepslate_tiles` spot-verified during this slice's walk, distinct from the jar's
+separate cube `reinforced_deepslate_tiles`). Tier **deep**, same conversion shape; no renderer,
+block entity or hook kind expected. Gate first: inventory the jar's deepslate tile wall meshes
+(leaf parents into the carried `template_reinforced_wall_*` chain), confirm zero `builtin/entity`
+and the 26.3 six-property schema (324 states), stopping with `blocked(<symbol>)` if a renderer
+is needed.
 
 **In-game assertion that would prove it:** place
-`minecraft:deepslate_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
-with the same solid-neighbour rig (west open for a clickable face; reuse phase 38's cell, do not
+`minecraft:deepslate_tile_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 39's cell, do not
 recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
-`ctl block`; a new `SELFTEST=deepslate-brick-wall` must invert `north` and end `EXIT:1`. The cobbled
-deepslate wall phase 38 and the earlier pairs must stay green in the same leg.
+`ctl block`; a new `SELFTEST=deepslate-tile-wall` must invert `north` and end `EXIT:1`. The deepslate
+brick wall phase 39 and the earlier pairs must stay green in the same leg.
 
 
