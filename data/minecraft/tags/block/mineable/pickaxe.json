@@ -22,6 +22,7 @@
     "securitycraft:reinforced_stone_brick_wall",
     "securitycraft:reinforced_end_stone_brick_wall",
     "securitycraft:reinforced_andesite_wall",
-    "securitycraft:reinforced_blackstone_wall"
+    "securitycraft:reinforced_blackstone_wall",
+    "securitycraft:reinforced_brick_wall"
   ]
 }
