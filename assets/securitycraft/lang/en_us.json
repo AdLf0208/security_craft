@@ -35,6 +35,7 @@
   "block.securitycraft.reinforced_diorite_wall": "Reinforced Diorite Wall",
   "block.securitycraft.reinforced_granite_wall": "Reinforced Granite Wall",
   "block.securitycraft.reinforced_mud_brick_wall": "Reinforced Mud Brick Wall",
+  "block.securitycraft.reinforced_nether_brick_wall": "Reinforced Nether Brick Wall",
   "item.securitycraft.harming_module": "Harming Module",
   "item.securitycraft.allowlist_module": "Allowlist Module",
   "item.securitycraft.denylist_module": "Denylist Module",

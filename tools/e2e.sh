@@ -108,6 +108,7 @@
 #   SELFTEST=diorite-wall tools/e2e.sh # phase 41 expects north NOT to be copied: exit 1
 #   SELFTEST=granite-wall tools/e2e.sh # phase 42 expects north NOT to be copied: exit 1
 #   SELFTEST=mud-brick-wall tools/e2e.sh # phase 43 expects north NOT to be copied: exit 1
+#   SELFTEST=nether-brick-wall tools/e2e.sh # phase 44 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2916,6 +2917,57 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_mud_brick_state)"
 
 echo "PASS-mud-brick-wall: a placed vanilla mud_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_mud_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 44. THE SIX-PROPERTY NETHER BRICK WALL PAIR: the next remaining jar wall
+# after phase 43 (the jar's wall ids walk in lang order: ..., mud brick
+# (carried, phase 43), nether brick, polished blackstone brick, ...).
+# The jar's blockstate is the same nine-way multipart over `up` and the four
+# sides' low/tall values, and its four leaf meshes parent to the
+# already-carried wall template chain (texture `minecraft:block/nether_bricks`).
+# 26.3's nether_brick_wall declares the same six properties (324 states):
+# east/north/south/west are three-valued (`low`/`none`/`tall`), plus `up`
+# and `waterlogged`. All six are copied. The rig mirrors phase 30's solid
+# same-height neighbours with the west side open for a clickable face.
+# SELFTEST=nether-brick-wall inverts `north`.
+say "phase 44: the six-property nether brick wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 43's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+NBWALL_X=$MBWALL_X; NBWALL_Y=$MBWALL_Y; NBWALL_Z=$MBWALL_Z
+ctl command "setblock $((NBWALL_X+1)) $NBWALL_Y $NBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $NBWALL_X $NBWALL_Y $((NBWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $NBWALL_X $NBWALL_Y $((NBWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $NBWALL_X $((NBWALL_Y+1)) $NBWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $NBWALL_X $NBWALL_Y $NBWALL_Z minecraft:nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((NBWALL_X-2)) $((NBWALL_Y-1)) $NBWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla nether brick wall before: $(block_name "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z") / $(block_state "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")"
+[ "$(block_name "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")" = minecraft:nether_brick_wall ] \
+    || fail "the game refused the vanilla nether brick wall: $(block_state "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")"
+ctl tp "$((NBWALL_X-1)).5" "$((NBWALL_Y+1))" "$((NBWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the nether brick wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla nether brick wall: $reply"
+ctl wait 6
+converted_nether_brick_id=$(block_name "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")
+converted_nether_brick_state=$(block_state "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")
+echo "nether brick wall after the reinforcer: $converted_nether_brick_id / $converted_nether_brick_state"
+if [ "$SELFTEST" = nether-brick-wall ]; then
+    [ "$converted_nether_brick_state" = "securitycraft:reinforced_nether_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_nether_brick_state)"
+fi
+[ "$converted_nether_brick_id" = securitycraft:reinforced_nether_brick_wall ] \
+    || fail "the nether brick wall did not convert to the reinforced counterpart ($converted_nether_brick_id)"
+[ "$converted_nether_brick_state" = "securitycraft:reinforced_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_nether_brick_state)"
+
+echo "PASS-nether-brick-wall: a placed vanilla nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_nether_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
