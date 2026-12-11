@@ -106,6 +106,7 @@
 #   SELFTEST=deepslate-brick-wall tools/e2e.sh # phase 39 expects north NOT to be copied: exit 1
 #   SELFTEST=deepslate-tile-wall tools/e2e.sh # phase 40 expects north NOT to be copied: exit 1
 #   SELFTEST=diorite-wall tools/e2e.sh # phase 41 expects north NOT to be copied: exit 1
+#   SELFTEST=granite-wall tools/e2e.sh # phase 42 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2810,6 +2811,58 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_diorite_state)"
 
 echo "PASS-diorite-wall: a placed vanilla diorite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_diorite_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 42. THE SIX-PROPERTY GRANITE WALL PAIR: the next remaining jar wall after
+# phase 41 (the jar's wall ids walk alphabetically: ..., diorite,
+# end stone-brick (carried, phase 34), granite, mossy cobblestone
+# (carried, phase 31), mud brick, ...).
+# The jar's blockstate is the same nine-way multipart over `up` and the four
+# sides' low/tall values, and its four leaf meshes parent to the
+# already-carried wall template chain (texture `minecraft:block/granite`).
+# 26.3's granite wall declares the same six properties (324 states):
+# east/north/south/west are three-valued (`low`/`none`/`tall`), plus `up`
+# and `waterlogged`. All six are copied. The rig mirrors phase 30's solid
+# same-height neighbours with the west side open for a clickable face.
+# SELFTEST=granite-wall inverts `north`.
+say "phase 42: the six-property granite wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 41's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+GWALL_X=$DWALL_X; GWALL_Y=$DWALL_Y; GWALL_Z=$DWALL_Z
+ctl command "setblock $((GWALL_X+1)) $GWALL_Y $GWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $GWALL_X $GWALL_Y $((GWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $GWALL_X $GWALL_Y $((GWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $GWALL_X $((GWALL_Y+1)) $GWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $GWALL_X $GWALL_Y $GWALL_Z minecraft:granite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((GWALL_X-2)) $((GWALL_Y-1)) $GWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla granite wall before: $(block_name "$GWALL_X" "$GWALL_Y" "$GWALL_Z") / $(block_state "$GWALL_X" "$GWALL_Y" "$GWALL_Z")"
+[ "$(block_name "$GWALL_X" "$GWALL_Y" "$GWALL_Z")" = minecraft:granite_wall ] \
+    || fail "the game refused the vanilla granite wall: $(block_state "$GWALL_X" "$GWALL_Y" "$GWALL_Z")"
+ctl tp "$((GWALL_X-1)).5" "$((GWALL_Y+1))" "$((GWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$GWALL_X" "$GWALL_Y" "$GWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the granite wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$GWALL_X" "$GWALL_Y" "$GWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla granite wall: $reply"
+ctl wait 6
+converted_granite_id=$(block_name "$GWALL_X" "$GWALL_Y" "$GWALL_Z")
+converted_granite_state=$(block_state "$GWALL_X" "$GWALL_Y" "$GWALL_Z")
+echo "granite wall after the reinforcer: $converted_granite_id / $converted_granite_state"
+if [ "$SELFTEST" = granite-wall ]; then
+    [ "$converted_granite_state" = "securitycraft:reinforced_granite_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_granite_state)"
+fi
+[ "$converted_granite_id" = securitycraft:reinforced_granite_wall ] \
+    || fail "the granite wall did not convert to the reinforced counterpart ($converted_granite_id)"
+[ "$converted_granite_state" = "securitycraft:reinforced_granite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_granite_state)"
+
+echo "PASS-granite-wall: a placed vanilla granite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_granite_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 

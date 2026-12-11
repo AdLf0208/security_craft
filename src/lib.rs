@@ -728,6 +728,8 @@ impl Hooks for Mod {
         r.item_part(deepslate_tile_wall, ReinforcedItem);
         let diorite_wall = r.item_key(support::REINFORCED_DIORITE_WALL);
         r.item_part(diorite_wall, ReinforcedItem);
+        let granite_wall = r.item_key(support::REINFORCED_GRANITE_WALL);
+        r.item_part(granite_wall, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
@@ -788,6 +790,10 @@ impl Hooks for Mod {
         r.block_part(vanilla_diorite_wall, Wall);
         let reinforced_diorite_wall = r.block_key(support::REINFORCED_DIORITE_WALL);
         r.block_part(reinforced_diorite_wall, Wall);
+        let vanilla_granite_wall = r.block_key("minecraft:granite_wall");
+        r.block_part(vanilla_granite_wall, Wall);
+        let reinforced_granite_wall = r.block_key(support::REINFORCED_GRANITE_WALL);
+        r.block_part(reinforced_granite_wall, Wall);
     }
 
     /// `/securitycraft info|code|owner`: the harness controls this slice's e2e needs (a headless
