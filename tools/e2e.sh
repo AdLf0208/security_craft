@@ -100,6 +100,7 @@
 #   SELFTEST=stone-brick-wall tools/e2e.sh # phase 33 expects north NOT to be copied: exit 1
 #   SELFTEST=end-stone-brick-wall tools/e2e.sh # phase 34 expects north NOT to be copied: exit 1
 #   SELFTEST=andesite-wall tools/e2e.sh # phase 35 expects north NOT to be copied: exit 1
+#   SELFTEST=blackstone-wall tools/e2e.sh # phase 36 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -2497,6 +2498,56 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_andesite_wall_state)"
 
 echo "PASS-andesite-wall: a placed vanilla andesite_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_andesite_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 36. THE SIX-PROPERTY BLACKSTONE WALL PAIR: the next remaining jar wall after
+# phase 35 (the jar's wall ids walk alphabetically: andesite, blackstone,
+# brick, ...). The jar's blockstate is the same nine-way multipart over `up`
+# and the four sides' low/tall values, and its four leaf meshes parent to the
+# already-carried wall template chain (texture `minecraft:block/blackstone`).
+# 26.3's blackstone wall declares the same six properties (324 states):
+# east/north/south/west are three-valued (`low`/`none`/`tall`), plus
+# `up` and `waterlogged`. All six are copied. The rig mirrors phase 30's solid
+# same-height neighbours with the west side open for a clickable face.
+# SELFTEST=blackstone-wall inverts `north`.
+say "phase 36: the six-property blackstone wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 35's proven cell (see the phase-33 flake note): recomputing from
+# the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+BWALL_X=$AWALL_X; BWALL_Y=$AWALL_Y; BWALL_Z=$AWALL_Z
+ctl command "setblock $((BWALL_X+1)) $BWALL_Y $BWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $BWALL_X $BWALL_Y $((BWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $BWALL_X $BWALL_Y $((BWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $BWALL_X $((BWALL_Y+1)) $BWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $BWALL_X $BWALL_Y $BWALL_Z minecraft:blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((BWALL_X-2)) $((BWALL_Y-1)) $BWALL_Z minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla blackstone wall before: $(block_name "$BWALL_X" "$BWALL_Y" "$BWALL_Z") / $(block_state "$BWALL_X" "$BWALL_Y" "$BWALL_Z")"
+[ "$(block_name "$BWALL_X" "$BWALL_Y" "$BWALL_Z")" = minecraft:blackstone_wall ] \
+    || fail "the game refused the vanilla blackstone wall: $(block_state "$BWALL_X" "$BWALL_Y" "$BWALL_Z")"
+ctl tp "$((BWALL_X-1)).5" "$((BWALL_Y+1))" "$((BWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$BWALL_X" "$BWALL_Y" "$BWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the blackstone wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$BWALL_X" "$BWALL_Y" "$BWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla blackstone wall: $reply"
+ctl wait 6
+converted_blackstone_wall_id=$(block_name "$BWALL_X" "$BWALL_Y" "$BWALL_Z")
+converted_blackstone_wall_state=$(block_state "$BWALL_X" "$BWALL_Y" "$BWALL_Z")
+echo "blackstone wall after the reinforcer: $converted_blackstone_wall_id / $converted_blackstone_wall_state"
+if [ "$SELFTEST" = blackstone-wall ]; then
+    [ "$converted_blackstone_wall_state" = "securitycraft:reinforced_blackstone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_blackstone_wall_state)"
+fi
+[ "$converted_blackstone_wall_id" = securitycraft:reinforced_blackstone_wall ] \
+    || fail "the blackstone wall did not convert to the reinforced counterpart ($converted_blackstone_wall_id)"
+[ "$converted_blackstone_wall_state" = "securitycraft:reinforced_blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_blackstone_wall_state)"
+
+echo "PASS-blackstone-wall: a placed vanilla blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_blackstone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 

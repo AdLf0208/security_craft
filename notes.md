@@ -5446,3 +5446,195 @@ reinforcer after closing any menu, and assert the reinforced id and all six valu
 `ctl block`; a new `SELFTEST=blackstone-wall` must invert `north` and end `EXIT:1`. The
 andesite wall phase 35 and the earlier pairs must stay green in the same leg.
 
+## Slice 28 — the six-property blackstone wall pair — 0.2.27
+
+**Slice.** The verbatim `## Next slice` above: the **blackstone wall pair**
+(`reinforced_blackstone_wall` → `minecraft:blackstone_wall`), the next remaining jar wall in the
+same conversion shape as phases 30–35, gate-green at pin
+**`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged). Class **content**,
+tier **deep**; the delivered shape is unchanged (one more conversion pair, static jar meshes, one
+pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new block entity, renderer,
+hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/
+loot filenames, the loot entry's `name`, the shaped recipe's result id and the lang line
+"Reinforced Blackstone Wall" — is **`securitycraft:reinforced_blackstone_wall`**, distinct
+from the jar's separate cube `reinforced_blackstone` ("Reinforced Blackstone"). That is
+the id this slice carries and converts to/from `minecraft:blackstone_wall`.
+
+**Gate first — no renderer gap.**
+[`blackstone-wall-inventory.log`](../../_shared/evidence/securitycraft/blackstone-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded); **zero `builtin/entity`** (0 hits in 7 files); every leaf
+parents to the **already-carried** `template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/blackstone` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:blackstone_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no missing
+parent → proceeded (no `blocked(<symbol>)`). The same inventory walks the jar's 25 walls:
+6 carried before this slice, 19 remaining, in the jar's lang/alphabetical wall order
+(andesite, blackstone, brick, cobbled deepslate, …).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held fourteen pairs and `converted_properties` had no blackstone
+arm. Forwarded `cargo test --offline`
+([`blackstone-wall-red.log`](../../_shared/evidence/securitycraft/blackstone-wall-red.log)):
+93+2 — **95 passed / 2 failed** — pair map `None` vs
+`Some("securitycraft:reinforced_blackstone_wall")`; six-property copy left the bare id.
+(The remote runner's cwd is the synced port directory, so the first attempt's `cd ports/securitycraft`
+failed before any test ran — the same quirk slices 24–27 recorded — and the recorded red is the
+completed re-run without it.)
+
+```
+---- runtime::tests::a_blackstone_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_blackstone_wall_pair_converts_both_ways' panicked at src/runtime.rs:2356:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_blackstone_wall")
+
+---- runtime::tests::converting_a_blackstone_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_blackstone_wall_copies_all_six_properties' panicked at src/runtime.rs:2371:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_blackstone_wall"
+ right: "securitycraft:reinforced_blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+
+test result: FAILED. 95 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+`PAIRS` gained the fifteenth pair, both blackstone wall ids were added to the `WALL_PROPERTIES`
+arm, and the item and both wall ids were bound in `Hooks::register`.
+**97 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the fifteenth conversion pair
+  in both directions and the seventh wall set copying all six properties in canonical order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:blackstone_wall` template, hardness 2.0), lang line, creative-tab and pickaxe-tag
+  entries. No new texture (the meshes use `minecraft:block/blackstone`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both blackstone wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy stone-brick,
+  stone-brick, end stone-brick and andesite walls.
+- **Harness**: `tools/e2e.sh` phase 36 — place
+  `minecraft:blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 35's cell, see
+  below), close any menu, convert with the carried reinforcer, assert the reinforced id and all six
+  values from parsed `ctl block`; `SELFTEST=blackstone-wall` inverts `north` and ends `EXIT:1`
+  (below).
+- **Version**: bumped to **0.2.27** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.27)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner — the logs say
+"forwarding … to the remote runner") and set **only** for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`; the remote `fits` answers the release-assets 404, as in
+slices 23–27), the launcher step (`launcher-game.sh build`) and the `--offscreen` e2e legs the
+port's ladder already requires. Logs in `../_shared/evidence/securitycraft/` (canonical e2e copies
+in `../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`blackstone-wall-inventory.log`) |
+| Red | **95 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **97 passed**, 0 failed (`blackstone-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`blackstone-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`blackstone-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd443…` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`) | `0.2.27 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`blackstone-wall-check-fits-local.log`; the lease queued behind other ports' e2e legs and completed in the background) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`blackstone-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`blackstone-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-08d04b6be68a built`, EXIT 0 (`blackstone-wall-launcher-build.log`) |
+| In-game PASS (phases 1–36) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-blackstone-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=blackstone-wall` | **FAIL + `EXIT:1`** at phase 36 (`securitycraft-e2e/e2e-11cd443-selftest-blackstone-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 36 quoted from the default leg:
+
+```
+vanilla blackstone wall before: minecraft:blackstone_wall / minecraft:blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+blackstone wall after the reinforcer: securitycraft:reinforced_blackstone_wall / securitycraft:reinforced_blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-blackstone-wall: a placed vanilla blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_blackstone_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`, `west=none`)
+are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase 31 (mossy
+cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall), phase 34
+(end stone-brick wall), phase 35 (andesite wall) and every earlier phase stay green in the same
+leg. `SELFTEST=blackstone-wall` inverts `north` and fails exactly there: "expected north NOT to
+be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed `ctl block` state,
+stated explicitly; the leg's pre-existing phase-18 disguise screenshot assertion is unchanged and
+green in the same PASS leg.
+
+**Recorded evidence tidy (not a gameplay result).** The first
+`check-e2e-logs.py securitycraft --strict` run after the legs failed on
+`repin-11cd443/e2e-default-slot.log` (no `EXIT:` line). It is byte-identical (83,144 B, sha256
+`40019c04…`) to the already-renamed truncated captures `slot-default-capture.log` /
+`slot-default-truncated.log` / `slot-default-capture-2.log` / `slot-default-capture-3.log` /
+`slot-default-capture-4.log` — a duplicate again reintroduced by a remote-evidence pullback — so
+it was renamed to `slot-default-capture-5.log`, following slices 23–27. The canonical PASS/FAIL
+verdict logs are untouched, and the gate is then green.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_blackstone_wall` block/item → `minecraft:blackstone_wall` conversion | **tested** — phase 36 (in-game at `11cd443`), inverted by `SELFTEST=blackstone-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 36: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla blackstone wall) | **unit test** `a_blackstone_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `blackstone-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.27**, **179,794 B**, SHA-256
+`d905478dac6357f7b0996bf6a8111dc38c477bcf9fb45430f6c197b01fa04d1a`, **280 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.26 (`5614c27a…fff7f14`, 176,656 B, 271 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's blackstone wall recipe is not carried**, exactly as for the other walls: it needs
+   `securitycraft:reinforced_blackstone`, the separate cube block (not yet carried); the
+   reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.26: simple reinforced blocks have
+   no block entity, so upstream's save→set→load-back is approximated by a stash that is not saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the cobblestone, mossy cobblestone, mossy stone-brick, stone-brick,
+   end stone-brick and andesite walls.
+
+### Changelog (0.2.27)
+
+> The blackstone wall pair is carried and proven in game at pin `11cd443`: the jar's nine-way
+> multipart blockstate, four leaf meshes, item model and loot table (zero `builtin/entity`,
+> parents into the carried wall template chain), a fifteenth conversion pair copying all six wall
+> properties in canonical order, and the tool-gated block-scoped tool part bound to both ids.
+> Phase 36 converts a placed
+> `minecraft:blackstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_blackstone_wall` with all six values read from parsed `ctl block`,
+> inverted by `SELFTEST=blackstone-wall`; phases 30–35 and all earlier phases stay green in the
+> same leg. Version 0.2.27.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port
+
+## Next slice
+
+**Family:** the **brick wall pair** (`reinforced_brick_wall` →
+`minecraft:brick_wall`), the next remaining jar wall in the jar's lang/alphabetical wall order
+(andesite, blackstone, **brick**, cobbled deepslate, cobblestone, …) and the same gap line *"the
+whole reinforced-block family"* (18 jar walls remain after this slice; brick's jar
+blockstate/model/loot filenames, loot `name` and lang line "Reinforced Brick Wall" were
+spot-checked during this slice's gate, distinct from the jar's separate cube
+`reinforced_bricks`, texture `minecraft:block/bricks`). Tier **deep**, same conversion shape; no
+renderer, block entity or hook kind expected. Gate first: inventory the jar's brick wall meshes
+(textures `minecraft:block/bricks`, leaf parents into the carried `template_reinforced_wall_*`
+chain — spot-verified present in the jar), confirm zero `builtin/entity` and the 26.3 six-property
+schema (324 states, verified present for `minecraft:brick_wall` in the prepared root), stopping
+with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place
+`minecraft:brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 36's cell, do not
+recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
+reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
+`ctl block`; a new `SELFTEST=brick-wall` must invert `north` and end `EXIT:1`. The blackstone wall
+phase 36 and the earlier pairs must stay green in the same leg.
+
