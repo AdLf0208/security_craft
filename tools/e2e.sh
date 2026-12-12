@@ -114,6 +114,7 @@
 #   SELFTEST=polished-deepslate-wall tools/e2e.sh # phase 47 expects north NOT to be copied: exit 1
 #   SELFTEST=polished-tuff-wall tools/e2e.sh # phase 48 expects north NOT to be copied: exit 1
 #   SELFTEST=prismarine-wall tools/e2e.sh # phase 49 expects north NOT to be copied: exit 1
+#   SELFTEST=red-nether-brick-wall tools/e2e.sh # phase 50 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -3257,6 +3258,60 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_prismarine_state)"
 
 echo "PASS-prismarine-wall: a placed vanilla prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_prismarine_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+
+# 50. THE SIX-PROPERTY RED NETHER BRICK WALL PAIR: the next
+# remaining jar wall after phase 49 (the jar's wall ids walk in lang order:
+# ..., prismarine (carried, phase 49), red nether brick,
+# red sandstone, ...). The jar's blockstate is the same nine-way
+# multipart over `up` and the four sides' low/tall values, and its four leaf
+# meshes parent to the already-carried wall template chain (texture
+# `minecraft:block/red_nether_bricks`). 26.3's
+# red_nether_brick_wall declares the same six properties (324
+# states): east/north/south/west are three-valued (`low`/`none`/`tall`),
+# plus `up` and `waterlogged`. All six are copied. The rig mirrors phase
+# 49's solid same-height neighbours with the west side open for a clickable
+# face. SELFTEST=red-nether-brick-wall inverts `north`.
+say "phase 50: the six-property red nether brick wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 49's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+REDNETHERBRICKWALL_X=$PRISMARINEWALL_X; REDNETHERBRICKWALL_Y=$PRISMARINEWALL_Y; REDNETHERBRICKWALL_Z=$PRISMARINEWALL_Z
+ctl command "setblock $((REDNETHERBRICKWALL_X+1)) $REDNETHERBRICKWALL_Y $REDNETHERBRICKWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $REDNETHERBRICKWALL_X $REDNETHERBRICKWALL_Y $((REDNETHERBRICKWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $REDNETHERBRICKWALL_X $REDNETHERBRICKWALL_Y $((REDNETHERBRICKWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $REDNETHERBRICKWALL_X $((REDNETHERBRICKWALL_Y+1)) $REDNETHERBRICKWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $REDNETHERBRICKWALL_X $REDNETHERBRICKWALL_Y $REDNETHERBRICKWALL_Z minecraft:red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((REDNETHERBRICKWALL_X-2)) $((REDNETHERBRICKWALL_Y-1)) $REDNETHERBRICKWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((REDNETHERBRICKWALL_X-1)) $((REDNETHERBRICKWALL_Y-2)) $((REDNETHERBRICKWALL_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla red nether brick wall before: $(block_name "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z") / $(block_state "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z")"
+[ "$(block_name "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z")" = minecraft:red_nether_brick_wall ] \
+    || fail "the game refused the vanilla red nether brick wall: $(block_state "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z")"
+ctl tp "$((REDNETHERBRICKWALL_X-1)).5" "$((REDNETHERBRICKWALL_Y+1))" "$((REDNETHERBRICKWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the red nether brick wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla red nether brick wall: $reply"
+ctl wait 6
+converted_red_nether_brick_id=$(block_name "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z")
+converted_red_nether_brick_state=$(block_state "$REDNETHERBRICKWALL_X" "$REDNETHERBRICKWALL_Y" "$REDNETHERBRICKWALL_Z")
+echo "red nether brick wall after the reinforcer: $converted_red_nether_brick_id / $converted_red_nether_brick_state"
+if [ "$SELFTEST" = red-nether-brick-wall ]; then
+    [ "$converted_red_nether_brick_state" = "securitycraft:reinforced_red_nether_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_red_nether_brick_state)"
+fi
+[ "$converted_red_nether_brick_id" = securitycraft:reinforced_red_nether_brick_wall ] \
+    || fail "the red nether brick wall did not convert to the reinforced counterpart ($converted_red_nether_brick_id)"
+[ "$converted_red_nether_brick_state" = "securitycraft:reinforced_red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_red_nether_brick_state)"
+
+echo "PASS-red-nether-brick-wall: a placed vanilla red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_red_nether_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 

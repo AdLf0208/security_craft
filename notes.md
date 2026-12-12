@@ -8061,25 +8061,210 @@ version string and this pair's nine new content entries plus its conversion rule
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
 
+
+## Slice 42 — the six-property red nether brick wall pair — 0.2.41
+
+**Slice.** The verbatim `## Next slice` of slice 41: the **red nether brick wall pair**
+(`reinforced_red_nether_brick_wall` → `minecraft:red_nether_brick_wall`), the next remaining
+jar wall in the jar's lang/alphabetical wall order, in the same conversion shape as phases 30–49,
+gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged).
+Class **content**, tier **deep**; the delivered shape is unchanged (one more conversion pair,
+static jar meshes, one pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new
+block entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/loot
+filenames, the loot entry's `name` and `random_sequence`, the shaped recipe's result id (from
+`securitycraft:reinforced_red_nether_bricks`) and the lang line "Reinforced Red Nether Brick
+Wall" — is **`securitycraft:reinforced_red_nether_brick_wall`**, distinct from the jar's separate
+cube `reinforced_red_nether_bricks` (plural, "Reinforced Red Nether Bricks", the recipe
+ingredient; there is no singular `reinforced_red_nether_brick` cube). That is the id this slice carries and
+converts to/from `minecraft:red_nether_brick_wall`. Cube-vs-wall disambiguation is in the
+inventory log (the plural cube's blockstate/model/loot present with the plural id).
+
+**Gate first — no renderer gap.**
+[`rednetherbrick-wall-inventory.log`](../../_shared/evidence/securitycraft/rednetherbrick-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded: blockstate `4f78ca85…`, post `1c90d405…`, side
+`324815ca…`, side_tall `e6a047e7…`, inventory/item `5dfd6699…`, loot `a21abd6a…`); **zero
+`builtin/entity`** (0 hits in 7 files); every leaf parents to the **already-carried**
+`template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/red_nether_bricks` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:red_nether_brick_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no
+missing parent → proceeded (no `blocked(<symbol>)`). The same inventory walks the jar's 25 walls:
+20 carried before this slice, 5 remaining, in the jar's lang/alphabetical wall order (… prismarine
+(carried, phase 49), red nether brick, red sandstone, …); next after red nether brick
+in lang order is `reinforced_red_sandstone_wall`.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held twenty-eight pairs and `converted_properties` had no red nether brick
+arm. Forwarded `cargo test --offline`
+([`rednetherbrick-wall-red.log`](../../_shared/evidence/securitycraft/rednetherbrick-wall-red.log)):
+**123 passed / 2 failed**, EXIT 101 — pair map `None` vs
+`Some("securitycraft:reinforced_red_nether_brick_wall")`; six-property copy left the bare id.
+
+```
+---- runtime::tests::a_red_nether_brick_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_red_nether_brick_wall_pair_converts_both_ways' panicked at src/runtime.rs:3037:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_red_nether_brick_wall")
+
+---- runtime::tests::converting_a_red_nether_brick_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_red_nether_brick_wall_copies_all_six_properties' panicked at src/runtime.rs:3052:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_red_nether_brick_wall"
+ right: "securitycraft:reinforced_red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+```
+
+`PAIRS` gained the twenty-ninth pair (and grew to 29 entries), both red nether brick wall ids were added to the `WALL_PROPERTIES` arm, and
+the item and both wall ids were bound in `Hooks::register`.
+**125 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the twenty-ninth conversion
+  pair in both directions and the twenty-first wall set copying all six properties in canonical
+  order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:red_nether_brick_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/red_nether_bricks`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both red nether brick wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy stone-brick,
+  stone-brick, end stone-brick, andesite, blackstone, brick, cobbled deepslate, deepslate brick,
+  deepslate tile, diorite, granite, mud brick, nether brick, polished blackstone brick,
+  polished blackstone, polished deepslate, polished tuff and prismarine walls.
+- **Harness**: `tools/e2e.sh` phase 50 — place
+  `minecraft:red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 49's cell and
+  its diagonal-stone floor lines, see below), close any menu, convert with the carried reinforcer,
+  assert the reinforced id and all six values from parsed `ctl block`;
+  `SELFTEST=red-nether-brick-wall` inverts `north` and ends `EXIT:1` (below).
+- **Version**: bumped to **0.2.41** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.41)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner) and set **only**
+for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from the port dir, fits `--build
+11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs the port's ladder already requires. Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`rednetherbrick-wall-inventory.log`) |
+| Red | **123 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **125 passed**, 0 failed (`rednetherbrick-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`rednetherbrick-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`rednetherbrick-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from `ports/securitycraft`) | `0.2.41 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`rednetherbrick-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`rednetherbrick-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`rednetherbrick-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-127fd1344f35 built`, EXIT 0 (`rednetherbrick-wall-launcher-build.log`) |
+| In-game PASS (phases 1–50) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-red-nether-brick-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=red-nether-brick-wall` | **FAIL + `EXIT:1`** at phase 50 (`securitycraft-e2e/e2e-11cd443-selftest-red-nether-brick-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 50 quoted from the default leg:
+
+```
+vanilla red nether brick wall before: minecraft:red_nether_brick_wall / minecraft:red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+red nether brick wall after the reinforcer: securitycraft:reinforced_red_nether_brick_wall / securitycraft:reinforced_red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-red-nether-brick-wall: a placed vanilla red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_red_nether_brick_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`,
+`west=none`) are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase
+31 (mossy cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall),
+phase 34 (end stone-brick wall), phase 35 (andesite wall), phase 36 (blackstone wall), phase 37
+(brick wall), phase 38 (cobbled deepslate wall), phase 39 (deepslate brick wall), phase 40
+(deepslate tile wall), phase 41 (diorite wall), phase 42 (granite wall), phase 43 (mud brick
+wall), phase 44 (nether brick wall), phase 45 (polished blackstone brick wall), phase 46
+(polished blackstone wall), phase 47 (polished deepslate wall), phase 48 (polished tuff wall),
+phase 49 (prismarine wall) and every earlier phase stay green
+in the same leg.
+`SELFTEST=red-nether-brick-wall` inverts `north` and fails exactly there: "expected north NOT
+to be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed `ctl block`
+state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot assertion is
+unchanged and green in the same PASS leg. No screenshot was taken for phase 50.
+
+**Recorded flakes/tidies (not gameplay results).** None in the gameplay legs: the default leg
+passed phases 1–50 on its first attempt and the selftest failed at its own assertion on its
+first attempt. The duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical, 83,144 B, sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48`, to
+`slot-default-capture-14.log`) was again present; it was renamed to
+`slot-default-capture-18.log`, following slices 23–41. The canonical PASS/FAIL verdict logs are
+untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_red_nether_brick_wall` block/item → `minecraft:red_nether_brick_wall` conversion | **tested** — phase 50 (in-game at `11cd443`), inverted by `SELFTEST=red-nether-brick-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 50: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla red nether brick wall) | **unit test** `a_red_nether_brick_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `rednetherbrick-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35, blackstone wall phase 36, brick wall phase 37, cobbled deepslate wall phase 38, deepslate brick wall phase 39, deepslate tile wall phase 40, diorite wall phase 41, granite wall phase 42, mud brick wall phase 43, nether brick wall phase 44, polished blackstone brick wall phase 45, polished blackstone wall phase 46, polished deepslate wall phase 47, polished tuff wall phase 48, prismarine wall phase 49 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.41**, **224,727 B**, SHA-256
+`d972e569bc7bcdfe19627eb3a10ff7b69e37eb6d01d39ec0ec28a692627936e8`, **406 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.40 (`1652896f…be`, 221,471 B, 397 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's red nether brick wall recipes are not carried**, exactly as for the other walls:
+   they need `securitycraft:reinforced_red_nether_bricks`, the separate cube block (not yet
+   carried); the reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.40: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by a stash that is not
+   saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the earlier walls.
+4. **Harness floor under the wall teleport spots** (phases 30–50): one diagonal stone two blocks
+   below the tp point, stopping the fall at wall-face eye height (slice 37's fix, reused verbatim
+   in phase 50); no gameplay assertion changed.
+
+### Changelog (0.2.41)
+
+> The red nether brick wall pair is carried and proven in game at pin `11cd443`: the jar's
+> nine-way multipart blockstate, four leaf meshes, item model and loot table (zero
+> `builtin/entity`, parents into the carried wall template chain), a twenty-ninth conversion pair
+> copying all six wall properties in canonical order, and the tool-gated block-scoped tool part
+> bound to both ids. Phase 50 converts a placed
+> `minecraft:red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_red_nether_brick_wall` with all six values read from parsed
+> `ctl block`, inverted by `SELFTEST=red-nether-brick-wall`; phases 30–49 and all earlier
+> phases stay green in the same leg. Version 0.2.41.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+
+
 ## Next slice
 
-**Family:** the **red nether brick wall pair** (`reinforced_red_nether_brick_wall` →
-`minecraft:red_nether_brick_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
-order (…, prismarine (carried, phase 49), **red nether brick**, red sandstone, …) and the same
-gap line *"the whole reinforced-block family"* (5 jar walls remain after this slice; verified
+**Family:** the **red sandstone wall pair** (`reinforced_red_sandstone_wall` →
+`minecraft:red_sandstone_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
+order (…, red nether brick (carried, phase 50), **red sandstone**, sandstone, …) and the same
+gap line *"the whole reinforced-block family"* (4 jar walls remain after this slice; verified
 from the jar during this slice's inventory walk: lang-order remaining walls are
-reinforced_red_nether_brick_wall, reinforced_red_sandstone_wall,
-reinforced_sandstone_wall, reinforced_tuff_brick_wall,
-reinforced_tuff_wall). Tier **deep**, same conversion shape; no renderer, block entity or hook
-kind expected. Gate first: inventory the jar's red nether brick wall meshes (leaf parents into the
-carried `template_reinforced_wall_*` chain), confirm zero `builtin/entity` and the 26.3
-six-property schema (324 states), stopping with `blocked(<symbol>)` if a renderer is needed.
+reinforced_red_sandstone_wall, reinforced_sandstone_wall,
+reinforced_tuff_brick_wall, reinforced_tuff_wall). Tier **deep**, same conversion shape; no
+renderer, block entity or hook kind expected. Gate first: inventory the jar's red sandstone
+wall meshes (leaf parents into the carried `template_reinforced_wall_*` chain), confirm
+zero `builtin/entity` and the 26.3 six-property schema (324 states), stopping with
+`blocked(<symbol>)` if a renderer is needed.
 
 **In-game assertion that would prove it:** place
-`minecraft:red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
-with the same solid-neighbour rig (west open for a clickable face; reuse phase 49's cell, do not
+`minecraft:red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 50's cell, do not
 recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
-`ctl block`; a new `SELFTEST=red-nether-brick-wall` must invert `north` and end `EXIT:1`. The
-prismarine wall phase 49 and the earlier pairs must stay green in the same leg.
-
+`ctl block`; a new `SELFTEST=red-sandstone-wall` must invert `north` and end `EXIT:1`. The
+red nether brick wall phase 50 and the earlier pairs must stay green in the same leg.
