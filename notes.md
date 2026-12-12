@@ -9467,3 +9467,206 @@ carried reinforcer after closing any menu, and assert `securitycraft:reinforced_
 from parsed `ctl block`; a new `SELFTEST=chiseled-tuff-cube` must invert the converted id and
 end `EXIT:1`. Phase 57 (polished tuff cube), phase 56 (command authorization), phase 55 (tuff
 cube), phase 54 (tuff wall) and the earlier pairs must stay green in the same leg.
+
+## Slice 49 — the propertyless chiseled tuff cube pair — 0.2.49
+
+**Slice.** The verbatim `## Next slice` of slice 48: the **chiseled tuff cube pair**
+(`reinforced_chiseled_tuff` → `minecraft:chiseled_tuff`), the next reinforced-block family
+member after the polished tuff cube, in the same conversion shape as the covered cube pairs,
+gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged).
+Class **content**, tier **deep**; the delivered shape is unchanged (one more conversion pair
+in the existing single `PAIRS` table, static jar meshes, the tool-gated `ItemPart::use_on`
+conversion the earlier cubes use) — no new block entity, renderer, hook kind or re-tiering.
+
+**Respawn adoption (recorded, not hidden).** Two prior agents on this slice died after the
+implementation, the green ladder and the launcher build but before the in-game legs and this
+notes section. This respawn verified the orphan work before adopting it unchanged: the mesh
+gate was re-derived from the jar directly (jar SHA-256 `75ac9e73c60caf58df7069f167dbacc00a640e1418207dff654f56a5fdb5f229`,
+5,193,371 B; the four carried files below are byte-identical to the jar entries; the parent
+`reinforced_cube_column` is already carried byte-identical), the red log was re-read, and the
+unit/lint/build/check/fits/verify/recipes/launcher steps were re-run fresh into the same
+evidence logs. No orphan code, content or harness change was needed.
+
+**Id proved from the jar (no correction needed).** The cube's own id — blockstate/model/loot
+filenames, the loot entry's `name` and `random_sequence`, the lang line "Reinforced Chiseled
+Tuff", the shaped recipe producing it from two `securitycraft:reinforced_tuff_slab` and the
+stonecutting recipe producing it from `securitycraft:reinforced_tuff` — is
+**`securitycraft:reinforced_chiseled_tuff`**, distinct from the jar's separate
+`reinforced_chiseled_tuff_bricks` cube and existing in no wall variant (there is no
+`reinforced_chiseled_tuff_wall` in the jar). That is the id this slice carries and converts
+to/from `minecraft:chiseled_tuff`. Cube-versus-bricks disambiguation is in the inventory log
+(both ids' presence verified from the jar, not assumed).
+
+**Gate first — no renderer gap.**
+[`chiseledtuff-cube-inventory.log`](../../_shared/evidence/securitycraft/chiseledtuff-cube-inventory.log):
+the jar's single-variant cube blockstate, cube mesh, item model and loot table inventoried
+byte-for-byte (4 files, sha256s recorded: blockstate `bcac9965…`, block model `99a1b5eb…`,
+item model `e3f55192…`, loot `8e9e33ea…`); **zero `builtin/entity`** (0 hits in 4 files);
+the leaf parents to the **already-carried** `reinforced_cube_column`
+(`securitycraft:block/reinforced_block` inside it, textures
+`minecraft:block/chiseled_tuff` / `minecraft:block/chiseled_tuff_top`, no new texture/template;
+the jar has no `reinforced_chiseled_tuff_mirrored` variant); the prepared 26.3
+`model-states.json` declares an **empty schema** for `minecraft:chiseled_tuff`, **1 state**,
+no properties to copy. No renderer, no missing parent → proceeded (no `blocked(<symbol>)`).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held thirty-five pairs. Forwarded `cargo test --offline`
+([`chiseledtuff-cube-red.log`](../../_shared/evidence/securitycraft/chiseledtuff-cube-red.log)):
+**138 passed / 2 failed**, EXIT 101 — pair map `None` vs `Some("minecraft:chiseled_tuff")`
+and `Some("securitycraft:reinforced_chiseled_tuff")`.
+
+`PAIRS` gained the thirty-sixth pair (and grew to 36 entries) — the same single table the
+walls and the earlier cubes all ride; no second cube table was invented, and no
+`converted_properties` arm was added (the cube pair copies nothing, the default empty set the
+stone/iron-block/oak-planks/tuff/polished-tuff cubes use). The item was bound in
+`Hooks::register` to `ReinforcedItem` only (the cube precedent: conversion runs on the tool's
+`ItemPart::use_on`, no block-scoped part). **140 tests pass.**
+
+**Authorization note (why phase 58 is unaffected by 0.2.47).** The harness calls the
+reinforcer in phase 58 as the owner (op) player through gameplay `ctl interact` with the
+carried reinforcer item selected — the same path phases 24/25/55/57 use — not through the
+`rinfo`/`rmenu`/`ropen`/`rput`/`rtake` harness commands that slice 0.2.47 op-gated. Phase 56's
+level-0 guest refusal therefore cannot block the conversion, and it stays green in the same
+leg (owner op path answers after the guest leaves).
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`): the thirty-sixth conversion pair in both
+  directions, propertyless (`converted_state` returns the bare target id).
+- **Carried content**: the jar's single-variant blockstate, cube mesh, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:chiseled_tuff` template, hardness 1.5), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the mesh uses `minecraft:block/chiseled_tuff` and
+  `minecraft:block/chiseled_tuff_top` through the carried `reinforced_cube_column`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner) —
+  nothing else; the tool parts already bound convert it.
+- **Harness**: `tools/e2e.sh` phase 58 — place `minecraft:chiseled_tuff` in phase 55's cell,
+  close any menu, convert with the carried reinforcer (gameplay interact by the owner),
+  assert the reinforced id (bare, no properties) from parsed `ctl block`;
+  `SELFTEST=chiseled-tuff-cube` inverts the converted id and ends `EXIT:1`.
+- **Version**: bumped to **0.2.49** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.49)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`;
+`BUILD_LOCAL` was left **unset** for test/lint/build (forwarded to the remote runner) and set
+**only** for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from the port dir, fits `--build
+11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), the launcher step (`launcher-game.sh build`) and
+the `--offscreen` e2e legs the port's ladder already requires. Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 4 jar files, 0 `builtin/entity`, parent `reinforced_cube_column` already carried byte-identical, 26.3 `minecraft:chiseled_tuff` empty schema / 1 state (`chiseledtuff-cube-inventory.log`) |
+| Red | **138 passed / 2 failed**, pair map both directions (above) |
+| `cargo test --offline` | **140 passed**, 0 failed (`chiseledtuff-cube-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`chiseledtuff-cube-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical, `bf6c694f…5469b0` both times (`chiseledtuff-cube-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (local lease, `BUILD_LOCAL=1`, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from `ports/securitycraft`) | `0.2.49 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`chiseledtuff-cube-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`chiseledtuff-cube-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`chiseledtuff-cube-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-d7f155c3e89a built`, EXIT 0 (`chiseledtuff-cube-launcher-build.log`) |
+| In-game PASS (phases 1–58) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-chiseledtuff-cube-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=chiseled-tuff-cube` | **FAIL + `EXIT:1`** at phase 58 (`securitycraft-e2e/e2e-11cd443-selftest-chiseledtuff-cube.log`, copy in `repin-11cd443/`) |
+
+Phase 58 quoted from the default leg:
+
+```
+vanilla chiseled tuff cube before: minecraft:chiseled_tuff / minecraft:chiseled_tuff
+screen before the chiseled tuff cube conversion: playing
+chiseled tuff cube after the reinforcer: securitycraft:reinforced_chiseled_tuff / securitycraft:reinforced_chiseled_tuff
+PASS-chiseled-tuff-cube: a placed vanilla minecraft:chiseled_tuff converted to securitycraft:reinforced_chiseled_tuff with no properties to copy (read from parsed ctl block), called by the owner via gameplay interact (not the op-gated harness commands of phase 56, which stay green in the same leg); the polished tuff cube, tuff cube, tuff wall, tuff brick wall and all earlier pairs from the earlier phases stayed green
+EXIT:0
+```
+
+The converted id and bare state are read from the parsed `ctl block`, and phase 57 (polished
+tuff cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54 (tuff wall),
+phase 53 (tuff brick wall), phases 30–52 (the remaining walls) and every earlier phase stay
+green in the same leg. `SELFTEST=chiseled-tuff-cube` inverts the converted id and fails
+exactly there: "expected the chiseled tuff cube NOT to convert
+(securitycraft:reinforced_chiseled_tuff)", `EXIT:1`. No new screenshot leg for this pair: the
+claim is parsed `ctl block` state, stated explicitly; the leg's pre-existing phase-18 disguise
+screenshot assertion is unchanged and green in the same PASS leg. No screenshot was taken for
+phase 58.
+
+**Recorded tidies (not gameplay results).** The first default-leg invocation named the harness
+relative to the campaign root and exited 127 before any game launch; the identical leg with the
+absolute harness path then passed phases 1–58 on its first game attempt, and the selftest leg
+failed at its own phase-58 assertion on its first game attempt. The duplicate truncated
+capture `repin-11cd443/e2e-default-slot.log` (byte-identical to captures 24/25, 83,144 B,
+sha256 `40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48`) was again present
+before the legs; it was renamed to `slot-default-capture-26.log`, following slices 23–48, and no
+new stray slot log appeared after the legs. The canonical PASS/FAIL verdict logs are untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_chiseled_tuff` block/item → `minecraft:chiseled_tuff` conversion | **tested** — phase 58 (in-game at `11cd443`), inverted by `SELFTEST=chiseled-tuff-cube` |
+| propertyless conversion (no properties exist to copy; 26.3 empty schema, 1 state) | **tested** — phase 58: bare id read from parsed `ctl block`; unit tests `a_reinforced_chiseled_tuff_cube_converts_to_its_vanilla_counterpart`, `a_vanilla_chiseled_tuff_converts_to_its_reinforced_counterpart` |
+| reverse conversion (reinforced chiseled tuff → vanilla chiseled tuff) | **unit test** (above) |
+| carried jar mesh / parent chain / 26.3 1-state schema | **tested** — `chiseledtuff-cube-inventory.log` |
+| op-gated reinforcer harness commands do not block the owner's gameplay conversion | **tested** — phase 56 guest refusal + owner reads, and phase 58 conversion via gameplay interact, green in the same leg |
+| walls 25/25 complete; cube pair count now 6 (stone, iron block, oak planks, tuff, polished tuff, chiseled tuff) of 36 total pairs | **tested** — phases 1–58 green in the same leg at `11cd443` |
+| remaining reinforced family | **not ported** — 485 of the jar's 521 reinforced blockstates remain uncarried, including the tuff-family remainder (`reinforced_chiseled_tuff_bricks`, `reinforced_polished_tuff_slab`, `reinforced_polished_tuff_stairs`, `reinforced_tuff_brick_slab`, `reinforced_tuff_brick_stairs`, `reinforced_tuff_bricks`, `reinforced_tuff_slab`, `reinforced_tuff_stairs`) and the other wood/stone/glass/copper families |
+
+**Package.** `securitycraft.hmod`, **0.2.49**, **243,633 B**, SHA-256
+`bf6c694fba0b145e7d8da26041e43dd6aa9ed16c2272c2e46c057df8045469b0`, **460 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.48 (`86e0ed77…ab3ea8`, 241,665 B, 454 entries): the bytes differ by
+the version string and this pair's six new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's recipes that produce `reinforced_chiseled_tuff` are not carried**, exactly as
+   for the other pairs: the shaped recipe from two `reinforced_tuff_slab` and the stonecutting
+   recipe from `reinforced_tuff` cite it as result; the reinforcer supplies the converted
+   blocks instead, and the derived tuff blocks are not yet carried.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.48: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by a stash that is
+   not saved.
+3. **No mirrored variant**: unlike `reinforced_stone`, the jar's chiseled tuff cube blockstate
+   is a single variant with no mirrored mesh, carried byte-for-byte as found.
+4. **Hardness 1.5, iron-block sounds**: the port's reinforced-family convention (inherited
+   vanilla chiseled tuff hardness; the stable sound group used for every reinforced pair).
+
+### Changelog (0.2.49)
+
+> The chiseled tuff cube pair is carried and proven in game at pin `11cd443`: the jar's
+> single-variant cube blockstate, cube mesh, item model and loot table (zero
+> `builtin/entity`, parent into the already-carried `reinforced_cube_column` with the vanilla
+> `minecraft:block/chiseled_tuff` and `minecraft:block/chiseled_tuff_top` textures), a
+> thirty-sixth conversion pair in the existing single pair table copying no properties
+> (26.3 `minecraft:chiseled_tuff` has an empty schema, one state), and the block item bound to
+> the reinforced item part. Phase 58 converts a placed `minecraft:chiseled_tuff` to
+> `securitycraft:reinforced_chiseled_tuff` read from parsed `ctl block` via the owner's
+> gameplay interact (the op-gated harness commands of phase 56 are not used and stay green),
+> inverted by `SELFTEST=chiseled-tuff-cube`; phase 57 and all earlier phases stay green in the
+> same leg. Version 0.2.49.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+**Family:** the **chiseled tuff bricks cube pair** (`reinforced_chiseled_tuff_bricks` →
+`minecraft:chiseled_tuff_bricks`), the next reinforced-block family member after the chiseled
+tuff cube, from the same gap line *"the whole reinforced-block family"* (36 pairs carried of
+the jar's 521 reinforced blockstates, 485 remaining; the tuff-family remainder is
+`reinforced_chiseled_tuff_bricks`, `reinforced_polished_tuff_slab`,
+`reinforced_polished_tuff_stairs`, `reinforced_tuff_brick_slab`,
+`reinforced_tuff_brick_stairs`, `reinforced_tuff_bricks`, `reinforced_tuff_slab`,
+`reinforced_tuff_stairs`). Tier **deep**, same conversion shape (a propertyless cube pair);
+no renderer, block entity or hook kind expected.
+Gate first: inventory the jar's `reinforced_chiseled_tuff_bricks` cube files (blockstate/model/
+item/loot with sha256s, zero `builtin/entity`, leaf parents resolving to an already-carried
+chain or a carried cube parent, and the 26.3 `minecraft:chiseled_tuff_bricks` schema/state
+count cited — re-derived at that slice's gate, not assumed from this one), stopping with
+`blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place `minecraft:chiseled_tuff_bricks`, convert
+with the carried reinforcer after closing any menu, and assert
+`securitycraft:reinforced_chiseled_tuff_bricks` from parsed `ctl block`; a new
+`SELFTEST=chiseled-tuff-bricks-cube` must invert the converted id and end `EXIT:1`. Phase 58
+(chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command authorization), phase 55
+(tuff cube), phase 54 (tuff wall) and the earlier pairs must stay green in the same leg.

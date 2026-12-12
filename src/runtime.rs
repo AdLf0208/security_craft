@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 35] = [
+    const PAIRS: [(&str, &str); 36] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1023,6 +1023,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
         (
             "securitycraft:reinforced_polished_tuff",
             "minecraft:polished_tuff",
+        ),
+        (
+            "securitycraft:reinforced_chiseled_tuff",
+            "minecraft:chiseled_tuff",
         ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
@@ -3353,6 +3357,40 @@ mod tests {
         assert!(
             converted_properties("securitycraft:reinforced_polished_tuff").is_empty(),
             "the polished tuff cube pair copies no properties"
+        );
+    }
+
+    #[test]
+    fn a_reinforced_chiseled_tuff_cube_converts_to_its_vanilla_counterpart() {
+        assert_eq!(
+            converted_block("securitycraft:reinforced_chiseled_tuff", false),
+            Some("minecraft:chiseled_tuff")
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_chiseled_tuff",
+                "minecraft:chiseled_tuff"
+            ),
+            "minecraft:chiseled_tuff"
+        );
+    }
+
+    #[test]
+    fn a_vanilla_chiseled_tuff_converts_to_its_reinforced_counterpart() {
+        assert_eq!(
+            converted_block("minecraft:chiseled_tuff", true),
+            Some("securitycraft:reinforced_chiseled_tuff")
+        );
+        assert_eq!(
+            converted_state(
+                "minecraft:chiseled_tuff",
+                "securitycraft:reinforced_chiseled_tuff"
+            ),
+            "securitycraft:reinforced_chiseled_tuff"
+        );
+        assert!(
+            converted_properties("securitycraft:reinforced_chiseled_tuff").is_empty(),
+            "the chiseled tuff cube pair copies no properties"
         );
     }
 }
