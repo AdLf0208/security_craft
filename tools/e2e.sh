@@ -112,6 +112,7 @@
 #   SELFTEST=polished-blackstone-brick-wall tools/e2e.sh # phase 45 expects north NOT to be copied: exit 1
 #   SELFTEST=polished-blackstone-wall tools/e2e.sh # phase 46 expects north NOT to be copied: exit 1
 #   SELFTEST=polished-deepslate-wall tools/e2e.sh # phase 47 expects north NOT to be copied: exit 1
+#   SELFTEST=polished-tuff-wall tools/e2e.sh # phase 48 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -3149,6 +3150,59 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_polished_deepslate_state)"
 
 echo "PASS-polished-deepslate-wall: a placed vanilla polished_deepslate_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_polished_deepslate_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 48. THE SIX-PROPERTY POLISHED TUFF WALL PAIR: the next
+# remaining jar wall after phase 47 (the jar's wall ids walk in lang order:
+# ..., polished deepslate (carried, phase 47), polished tuff,
+# prismarine, ...). The jar's blockstate is the same nine-way
+# multipart over `up` and the four sides' low/tall values, and its four leaf
+# meshes parent to the already-carried wall template chain (texture
+# `minecraft:block/polished_tuff`). 26.3's
+# polished_tuff_wall declares the same six properties (324
+# states): east/north/south/west are three-valued (`low`/`none`/`tall`),
+# plus `up` and `waterlogged`. All six are copied. The rig mirrors phase
+# 47's solid same-height neighbours with the west side open for a clickable
+# face. SELFTEST=polished-tuff-wall inverts `north`.
+say "phase 48: the six-property polished tuff wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 47's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+PTUFFWALL_X=$PDEEPWALL_X; PTUFFWALL_Y=$PDEEPWALL_Y; PTUFFWALL_Z=$PDEEPWALL_Z
+ctl command "setblock $((PTUFFWALL_X+1)) $PTUFFWALL_Y $PTUFFWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $PTUFFWALL_X $PTUFFWALL_Y $((PTUFFWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $PTUFFWALL_X $PTUFFWALL_Y $((PTUFFWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $PTUFFWALL_X $((PTUFFWALL_Y+1)) $PTUFFWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $PTUFFWALL_X $PTUFFWALL_Y $PTUFFWALL_Z minecraft:polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((PTUFFWALL_X-2)) $((PTUFFWALL_Y-1)) $PTUFFWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((PTUFFWALL_X-1)) $((PTUFFWALL_Y-2)) $((PTUFFWALL_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla polished tuff wall before: $(block_name "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z") / $(block_state "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z")"
+[ "$(block_name "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z")" = minecraft:polished_tuff_wall ] \
+    || fail "the game refused the vanilla polished tuff wall: $(block_state "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z")"
+ctl tp "$((PTUFFWALL_X-1)).5" "$((PTUFFWALL_Y+1))" "$((PTUFFWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the polished tuff wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla polished tuff wall: $reply"
+ctl wait 6
+converted_polished_tuff_id=$(block_name "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z")
+converted_polished_tuff_state=$(block_state "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUFFWALL_Z")
+echo "polished tuff wall after the reinforcer: $converted_polished_tuff_id / $converted_polished_tuff_state"
+if [ "$SELFTEST" = polished-tuff-wall ]; then
+    [ "$converted_polished_tuff_state" = "securitycraft:reinforced_polished_tuff_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_polished_tuff_state)"
+fi
+[ "$converted_polished_tuff_id" = securitycraft:reinforced_polished_tuff_wall ] \
+    || fail "the polished tuff wall did not convert to the reinforced counterpart ($converted_polished_tuff_id)"
+[ "$converted_polished_tuff_state" = "securitycraft:reinforced_polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_polished_tuff_state)"
+
+echo "PASS-polished-tuff-wall: a placed vanilla polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_polished_tuff_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 

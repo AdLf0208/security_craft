@@ -7672,3 +7672,207 @@ recompute `+24` from the player's vantage — the slice-25 flake), convert with 
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
 `ctl block`; a new `SELFTEST=polished-tuff-wall` must invert `north` and end `EXIT:1`. The
 polished deepslate wall phase 47 and the earlier pairs must stay green in the same leg.
+
+## Slice 40 — the six-property polished tuff wall pair — 0.2.39
+
+**Slice.** The verbatim `## Next slice` of slice 39: the **polished tuff wall pair**
+(`reinforced_polished_tuff_wall` → `minecraft:polished_tuff_wall`), the next remaining
+jar wall in the jar's lang/alphabetical wall order, in the same conversion shape as phases 30–47,
+gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged).
+Class **content**, tier **deep**; the delivered shape is unchanged (one more conversion pair,
+static jar meshes, one pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new
+block entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/loot
+filenames, the loot entry's `name` and `random_sequence`, the shaped recipe's result id (from
+`securitycraft:reinforced_polished_tuff`) and the lang line "Reinforced Polished Tuff
+Wall" — is **`securitycraft:reinforced_polished_tuff_wall`**, distinct from the jar's separate
+cube `reinforced_polished_tuff` (singular, "Reinforced Polished Tuff", the recipe
+ingredient, texture `minecraft:block/polished_tuff`). That is the id this slice carries and
+converts to/from `minecraft:polished_tuff_wall`. Cube-vs-wall disambiguation is in the
+inventory log (cube blockstate/model/loot present with the singular id).
+
+**Gate first — no renderer gap.**
+[`polished-tuff-wall-inventory.log`](../../_shared/evidence/securitycraft/polished-tuff-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded: blockstate `f072ea22…`, post `bda1c2b8…`, side
+`a505667b…`, side_tall `4b446b7c…`, inventory/item `61d92e4c…`, loot `cdb40086…`); **zero
+`builtin/entity`** (0 hits in 7 files); every leaf parents to the **already-carried**
+`template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/polished_tuff` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:polished_tuff_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no
+missing parent → proceeded (no `blocked(<symbol>)`). The same inventory walks the jar's 25 walls:
+18 carried before this slice, 7 remaining, in the jar's lang/alphabetical wall order (… polished
+deepslate (carried, phase 47), polished tuff, prismarine, …); next after polished
+tuff in lang order is `reinforced_prismarine_wall`.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held twenty-six pairs and `converted_properties` had no polished
+tuff arm. Forwarded `cargo test --offline`
+([`polished-tuff-wall-red.log`](../../_shared/evidence/securitycraft/polished-tuff-wall-red.log)):
+**119 passed / 2 failed**, EXIT 101 — pair map `None` vs
+`Some("securitycraft:reinforced_polished_tuff_wall")`; six-property copy left the bare id.
+
+```
+---- runtime::tests::a_polished_tuff_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_polished_tuff_wall_pair_converts_both_ways' panicked at src/runtime.rs:2935:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_polished_tuff_wall")
+
+---- runtime::tests::converting_a_polished_tuff_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_polished_tuff_wall_copies_all_six_properties' panicked at src/runtime.rs:2950:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_polished_tuff_wall"
+ right: "securitycraft:reinforced_polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+```
+
+`PAIRS` gained the twenty-seventh pair (and grew to 27 entries, the size discipline recorded after
+granite's E0308), both polished tuff wall ids were added to the `WALL_PROPERTIES` arm, and
+the item and both wall ids were bound in `Hooks::register`.
+**121 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the twenty-seventh conversion
+  pair in both directions and the nineteenth wall set copying all six properties in canonical
+  order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:polished_tuff_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/polished_tuff`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both polished tuff wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy stone-brick,
+  stone-brick, end stone-brick, andesite, blackstone, brick, cobbled deepslate, deepslate brick,
+  deepslate tile, diorite, granite, mud brick, nether brick, polished blackstone brick,
+  polished blackstone and polished deepslate walls.
+- **Harness**: `tools/e2e.sh` phase 48 — place
+  `minecraft:polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 47's cell and
+  its diagonal-stone floor lines, see below), close any menu, convert with the carried reinforcer,
+  assert the reinforced id and all six values from parsed `ctl block`;
+  `SELFTEST=polished-tuff-wall` inverts `north` and ends `EXIT:1` (below).
+- **Version**: bumped to **0.2.39** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.39)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner) and set **only**
+for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from the port dir, fits `--build
+11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs the port's ladder already requires. Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`polished-tuff-wall-inventory.log`) |
+| Red | **119 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **121 passed**, 0 failed (`polished-tuff-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`polished-tuff-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`polished-tuff-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from `ports/securitycraft`) | `0.2.39 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`polished-tuff-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`polished-tuff-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`polished-tuff-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-ead0fece0cb9 built`, EXIT 0 (`polished-tuff-wall-launcher-build.log`) |
+| In-game PASS (phases 1–48) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-polished-tuff-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=polished-tuff-wall` | **FAIL + `EXIT:1`** at phase 48 (`securitycraft-e2e/e2e-11cd443-selftest-polished-tuff-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 48 quoted from the default leg:
+
+```
+vanilla polished tuff wall before: minecraft:polished_tuff_wall / minecraft:polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+polished tuff wall after the reinforcer: securitycraft:reinforced_polished_tuff_wall / securitycraft:reinforced_polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-polished-tuff-wall: a placed vanilla polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_polished_tuff_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`,
+`west=none`) are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase
+31 (mossy cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall),
+phase 34 (end stone-brick wall), phase 35 (andesite wall), phase 36 (blackstone wall), phase 37
+(brick wall), phase 38 (cobbled deepslate wall), phase 39 (deepslate brick wall), phase 40
+(deepslate tile wall), phase 41 (diorite wall), phase 42 (granite wall), phase 43 (mud brick
+wall), phase 44 (nether brick wall), phase 45 (polished blackstone brick wall), phase 46
+(polished blackstone wall), phase 47 (polished deepslate wall) and every earlier phase stay green
+in the same leg.
+`SELFTEST=polished-tuff-wall` inverts `north` and fails exactly there: "expected north NOT
+to be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed `ctl block`
+state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot assertion is
+unchanged and green in the same PASS leg.
+
+**Recorded evidence tidy (not a gameplay result).** The duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical, 83,144 B, sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48`, to
+`slot-default-capture-14.log`) was again present; it was renamed to
+`slot-default-capture-16.log`, following slices 23–39. The canonical PASS/FAIL verdict logs are
+untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_polished_tuff_wall` block/item → `minecraft:polished_tuff_wall` conversion | **tested** — phase 48 (in-game at `11cd443`), inverted by `SELFTEST=polished-tuff-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 48: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla polished tuff wall) | **unit test** `a_polished_tuff_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `polished-tuff-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35, blackstone wall phase 36, brick wall phase 37, cobbled deepslate wall phase 38, deepslate brick wall phase 39, deepslate tile wall phase 40, diorite wall phase 41, granite wall phase 42, mud brick wall phase 43, nether brick wall phase 44, polished blackstone brick wall phase 45, polished blackstone wall phase 46, polished deepslate wall phase 47 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.39**, **218,352 B**, SHA-256
+`63e32175e2c90c8a383d2ef5b2b121029879441164a059dded36d5ac8ef464a6`, **388 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.38 (`88aef5cb…15ed5`, 215,153 B, 379 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's polished tuff wall recipes are not carried**, exactly as for the other walls:
+   they need `securitycraft:reinforced_polished_tuff`, the separate cube block (not yet
+   carried); the reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.38: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by a stash that is not
+   saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the earlier walls.
+4. **Harness floor under the wall teleport spots** (phases 30–48): one diagonal stone two blocks
+   below the tp point, stopping the fall at wall-face eye height (slice 37's fix, reused verbatim
+   in phase 48); no gameplay assertion changed.
+
+### Changelog (0.2.39)
+
+> The polished tuff wall pair is carried and proven in game at pin `11cd443`: the jar's
+> nine-way multipart blockstate, four leaf meshes, item model and loot table (zero
+> `builtin/entity`, parents into the carried wall template chain), a twenty-seventh conversion pair
+> copying all six wall properties in canonical order, and the tool-gated block-scoped tool part
+> bound to both ids. Phase 48 converts a placed
+> `minecraft:polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_polished_tuff_wall` with all six values read from parsed
+> `ctl block`, inverted by `SELFTEST=polished-tuff-wall`; phases 30–47 and all earlier
+> phases stay green in the same leg. Version 0.2.39.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+**Family:** the **prismarine wall pair** (`reinforced_prismarine_wall` →
+`minecraft:prismarine_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
+order (…, polished tuff (carried, phase 48), **prismarine**, red nether brick, …) and the same
+gap line *"the whole reinforced-block family"* (6 jar walls remain after this slice; verified
+from the jar during this slice's inventory walk: lang-order remaining walls are
+reinforced_prismarine_wall, reinforced_red_nether_brick_wall,
+reinforced_red_sandstone_wall, reinforced_sandstone_wall, reinforced_tuff_brick_wall,
+reinforced_tuff_wall). Tier **deep**, same conversion shape; no renderer, block entity or hook
+kind expected. Gate first: inventory the jar's prismarine wall meshes (leaf parents into the
+carried `template_reinforced_wall_*` chain), confirm zero `builtin/entity` and the 26.3
+six-property schema (324 states), stopping with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place
+`minecraft:prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 48's cell, do not
+recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
+reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
+`ctl block`; a new `SELFTEST=prismarine-wall` must invert `north` and end `EXIT:1`. The
+polished tuff wall phase 48 and the earlier pairs must stay green in the same leg.
+
