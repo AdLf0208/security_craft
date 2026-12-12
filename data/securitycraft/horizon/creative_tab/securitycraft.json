@@ -48,6 +48,7 @@
     "securitycraft:reinforced_sandstone_wall",
     "securitycraft:reinforced_tuff_brick_wall",
     "securitycraft:reinforced_tuff_wall",
-    "securitycraft:reinforced_tuff"
+    "securitycraft:reinforced_tuff",
+    "securitycraft:reinforced_polished_tuff"
   ]
 }

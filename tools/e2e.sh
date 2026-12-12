@@ -121,6 +121,7 @@
 #   SELFTEST=tuff-wall tools/e2e.sh # phase 54 expects north NOT to be copied: exit 1
 #   SELFTEST=tuff-cube tools/e2e.sh # phase 55 expects the tuff cube NOT to convert: exit 1
 #   SELFTEST=commandauthz tools/e2e.sh # phase 56 expects a level-0 guest rinfo to be ANSWERED: exit 1
+#   SELFTEST=polished-tuff-cube tools/e2e.sh # phase 57 expects the polished tuff cube NOT to convert: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -3663,6 +3664,53 @@ line=$(rmenu_line); echo "owner rmenu after the guest: $line"
 
 echo "PASS-commandauthz: a level-0 LAN guest ran /help and /list but was refused rinfo (no block readout for the coded cube), ropen (no menu opened), rput (nothing conjured), rmenu and rtake, while the owner still read rinfo/rmenu unchanged and the reinforcer conversions of phases 24/25/55 stand in the same leg; inverted by SELFTEST=commandauthz"
 
+# 57. THE PROPERTYLESS POLISHED TUFF CUBE PAIR: the jar's cube blockstate is a
+# single variant (no properties), its mesh parents to the already-carried
+# `reinforced_cube_all` (texture `minecraft:block/polished_tuff`), and 26.3's
+# `minecraft:polished_tuff` declares an empty schema (one state), so conversion
+# is the bare id, as for the tuff cube of phase 55, via the tool's
+# `ItemPart::use_on` (no block-scoped part). The rig reuses phase 55's cell
+# verbatim. The harness calls the reinforcer as the owner (op) player through
+# gameplay `ctl interact` with the carried reinforcer selected — not through
+# the rinfo/rmenu/ropen/rput/rtake harness commands phase 56 op-gated — so
+# command authorization cannot block the conversion; phase 56's guest refusal
+# stays green in the same leg. SELFTEST=polished-tuff-cube inverts the id.
+say "phase 57: the propertyless polished tuff cube pair converts minecraft:polished_tuff to securitycraft:reinforced_polished_tuff"
+POLISHEDTUFFCUBE_X=$TUFFCUBE_X; POLISHEDTUFFCUBE_Y=$TUFFCUBE_Y; POLISHEDTUFFCUBE_Z=$TUFFCUBE_Z
+ctl command "setblock $POLISHEDTUFFCUBE_X $POLISHEDTUFFCUBE_Y $POLISHEDTUFFCUBE_Z minecraft:polished_tuff" >/dev/null
+ctl command "setblock $((POLISHEDTUFFCUBE_X-2)) $((POLISHEDTUFFCUBE_Y-1)) $POLISHEDTUFFCUBE_Z minecraft:stone" >/dev/null
+ctl command "setblock $((POLISHEDTUFFCUBE_X-1)) $((POLISHEDTUFFCUBE_Y-2)) $((POLISHEDTUFFCUBE_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla polished tuff cube before: $(block_name "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z") / $(block_state "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z")"
+[ "$(block_name "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z")" = minecraft:polished_tuff ] \
+    || fail "the game refused the vanilla polished tuff cube: $(block_state "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z")"
+ctl tp "$((POLISHEDTUFFCUBE_X-1)).5" "$((POLISHEDTUFFCUBE_Y+1))" "$((POLISHEDTUFFCUBE_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the polished tuff cube conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z" 2>&1 || true)
+echo "reinforcer on the vanilla polished tuff cube: $reply"
+ctl wait 6
+converted_polished_tuff_cube_id=$(block_name "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z")
+converted_polished_tuff_cube_state=$(block_state "$POLISHEDTUFFCUBE_X" "$POLISHEDTUFFCUBE_Y" "$POLISHEDTUFFCUBE_Z")
+echo "polished tuff cube after the reinforcer: $converted_polished_tuff_cube_id / $converted_polished_tuff_cube_state"
+if [ "$SELFTEST" = polished-tuff-cube ]; then
+    [ "$converted_polished_tuff_cube_id" = minecraft:polished_tuff ] \
+        || fail "SELFTEST: expected the polished tuff cube NOT to convert ($converted_polished_tuff_cube_id)"
+fi
+[ "$converted_polished_tuff_cube_id" = securitycraft:reinforced_polished_tuff ] \
+    || fail "the polished tuff cube did not convert to the reinforced counterpart ($converted_polished_tuff_cube_id)"
+[ "$converted_polished_tuff_cube_state" = "securitycraft:reinforced_polished_tuff" ] \
+    || fail "the converted polished tuff cube state is not the bare reinforced id ($converted_polished_tuff_cube_state)"
+
+echo "PASS-polished-tuff-cube: a placed vanilla minecraft:polished_tuff converted to securitycraft:reinforced_polished_tuff with no properties to copy (read from parsed ctl block), called by the owner via gameplay interact (not the op-gated harness commands of phase 56, which stay green in the same leg); the tuff cube, tuff wall, tuff brick wall and all earlier pairs from the earlier phases stayed green"
+
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
 echo "PASS-keypad-door: the passcode door saved its owner and code, a wrong code left both halves open=false, the owner's right code flipped both halves to open=true, and its scheduled tick closed them both; a vanilla iron door beside it opened on redstone with no code"
@@ -3671,5 +3719,5 @@ echo "PASS-smoker: the passcode smoker saved its owner and code, a wrong code le
 
 echo "PASS-furnace: the passcode furnace saved its owner and code, a wrong code left no menu and no slots, the right code opened its three-slot block-backed menu, raw iron and coal cooked into one iron ingot with the input consumed and lit=true, and the code and output survived a relaunch; an unprotected vanilla furnace opened with no code"
 
-echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code; the wider reinforced family converted a rotated vanilla oak_log[axis=x] into securitycraft:reinforced_oak_log with axis copied, inverted by SELFTEST=oak-log; the reinforced-oak-fence-gate pair copied facing, in_wall, open and powered from an open vanilla gate into securitycraft:reinforced_oak_fence_gate, inverted by SELFTEST=oak-fence-gate; and the reinforcer harness commands rinfo/rmenu/ropen/rput/rtake are operator-only — a level-0 LAN guest was refused all five with no readout, no menu and nothing conjured, while the owner's op path still answered (inverted by SELFTEST=commandauthz)"
+echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code; the wider reinforced family converted a rotated vanilla oak_log[axis=x] into securitycraft:reinforced_oak_log with axis copied, inverted by SELFTEST=oak-log; the reinforced-oak-fence-gate pair copied facing, in_wall, open and powered from an open vanilla gate into securitycraft:reinforced_oak_fence_gate, inverted by SELFTEST=oak-fence-gate; and the reinforcer harness commands rinfo/rmenu/ropen/rput/rtake are operator-only — a level-0 LAN guest was refused all five with no readout, no menu and nothing conjured, while the owner's op path still answered (inverted by SELFTEST=commandauthz); the polished tuff cube pair converted a placed vanilla minecraft:polished_tuff to securitycraft:reinforced_polished_tuff via the owner's gameplay interact, inverted by SELFTEST=polished-tuff-cube"
 # The cleanup trap prints the run's exit status as the last line.

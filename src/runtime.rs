@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 34] = [
+    const PAIRS: [(&str, &str); 35] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1020,6 +1020,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
         ),
         ("securitycraft:reinforced_tuff_wall", "minecraft:tuff_wall"),
         ("securitycraft:reinforced_tuff", "minecraft:tuff"),
+        (
+            "securitycraft:reinforced_polished_tuff",
+            "minecraft:polished_tuff",
+        ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -3309,6 +3313,46 @@ mod tests {
         assert!(
             converted_properties("securitycraft:reinforced_tuff").is_empty(),
             "the tuff cube pair copies no properties"
+        );
+    }
+
+    #[test]
+    fn a_reinforced_polished_tuff_cube_converts_to_its_vanilla_counterpart() {
+        // Upstream's SECURITYCRAFT_TO_VANILLA map: the remover turns the
+        // propertyless reinforced polished tuff cube back into vanilla
+        // polished tuff.
+        assert_eq!(
+            converted_block("securitycraft:reinforced_polished_tuff", false),
+            Some("minecraft:polished_tuff")
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_tuff",
+                "minecraft:polished_tuff"
+            ),
+            "minecraft:polished_tuff"
+        );
+    }
+
+    #[test]
+    fn a_vanilla_polished_tuff_converts_to_its_reinforced_counterpart() {
+        // The reverse direction of the same map, used by the reinforcer. The
+        // cube declares no blockstate properties (26.3 `minecraft:polished_tuff`
+        // has an empty schema, one state), so the conversion is the bare id.
+        assert_eq!(
+            converted_block("minecraft:polished_tuff", true),
+            Some("securitycraft:reinforced_polished_tuff")
+        );
+        assert_eq!(
+            converted_state(
+                "minecraft:polished_tuff",
+                "securitycraft:reinforced_polished_tuff"
+            ),
+            "securitycraft:reinforced_polished_tuff"
+        );
+        assert!(
+            converted_properties("securitycraft:reinforced_polished_tuff").is_empty(),
+            "the polished tuff cube pair copies no properties"
         );
     }
 }
