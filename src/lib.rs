@@ -918,24 +918,30 @@ impl Hooks for Mod {
             "securitycraft rset <pos:block_pos> <code:word>",
             2,
         ));
-        event
-            .commands
-            .push(mod_api::Command::new("securitycraft rinfo <pos:block_pos>"));
+        // The reinforcer harness controls are operator level 2 (PR #1805 review): at level 0
+        // `rinfo` was a remote block-probing oracle for any player and `ropen`/`rput` opened a
+        // live reinforcer menu and conjured items into it without consuming inventory. The
+        // handler re-checks the source's permission (`support::command`).
+        event.commands.push(mod_api::Command::op(
+            "securitycraft rinfo <pos:block_pos>",
+            2,
+        ));
         // The BlockReinforcerMenu readout and opener: the headless harness cannot
         // swing an item in the air reliably, so it opens the menu with a command
         // and reads its two slots from the parsed chat reply.
         event
             .commands
-            .push(mod_api::Command::new("securitycraft rmenu"));
+            .push(mod_api::Command::op("securitycraft rmenu", 2));
         event
             .commands
-            .push(mod_api::Command::new("securitycraft ropen"));
+            .push(mod_api::Command::op("securitycraft ropen", 2));
+        event.commands.push(mod_api::Command::op(
+            "securitycraft rput <count:integer>",
+            2,
+        ));
         event
             .commands
-            .push(mod_api::Command::new("securitycraft rput <count:integer>"));
-        event
-            .commands
-            .push(mod_api::Command::new("securitycraft rtake"));
+            .push(mod_api::Command::op("securitycraft rtake", 2));
     }
 
     /// A click in a menu a mod opened: the reinforcer's two-slot menu mirrors its

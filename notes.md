@@ -9138,3 +9138,136 @@ carried reinforcer after closing any menu, and assert `securitycraft:reinforced_
 from parsed `ctl block`; a new `SELFTEST=polished-tuff-cube` must invert the converted id and
 end `EXIT:1`. Phase 55 (tuff cube), phase 54 (tuff wall) and the earlier pairs must stay green
 in the same leg.
+
+## Review fix — command authorization for the reinforcer harness commands (2026-12-12, SDK `11cd443`) — 0.2.47
+
+**Finding (PR #1805 review, levzzz items 1/2/5).** The five reinforcer harness commands were
+registered at level 0 (`Command::new`): `/securitycraft ropen` + `rput` opened a live reinforcer
+menu and conjured items into it without consuming inventory (item duplication), and
+`/securitycraft rinfo <pos>` printed `block_at` for ANY block at ANY coordinates (a remote
+probing oracle). Verified in the tree before the fix: `src/lib.rs` registrations were
+`Command::new` for `rinfo`/`rmenu`/`ropen`/`rput`/`rtake`, and `src/support.rs::command` answered
+them for any player source with no permission check (the other harness commands — `code`, `owner`,
+`allow`, `deny`, `cset`, `copen`, `rset` — were already `Command::op(..., 2)`).
+
+**Fix.** All five usages are now `Command::op(..., 2)`, and the handler re-checks
+`event.source.permission()` before dispatch (`support::may_use_reinforcer_command`,
+`OPERATOR_LEVEL = 2`): a below-level source is answered `securitycraft <cmd> needs an operator
+(permission level 2).` and reaches no block read, no menu open and no item write. The handler
+check is defence in depth behind the dispatcher's registration gate (the same pattern as
+`ironfurnaces`/`enderstorage`): it covers a source that reaches the handler without the
+registration check. The level-0 `info`/`cinfo` readouts are out of this finding's scope and are
+unchanged; the real (non-harness) reinforcer menu path — right-clicking the carried reinforcer
+item — is gameplay, not a command, and is unchanged.
+
+**Red proof (TDD).** `support::tests::the_reinforcer_harness_commands_need_an_operator` was added
+with `may_use_reinforcer_command` stubbed to the old level-0 behaviour; the forwarded test step
+failed 135 passed / 1 failed (`commandauthz-red.log`), at "every player must not probe or conjure
+through the reinforcer commands". The predicate became `permission.level() >= OPERATOR_LEVEL`;
+**136 passed**.
+
+**In game (phase 56).** `op`/`deop` cannot make a non-operator on an integrated server (the
+single-player owner keeps level 4 whatever `deop` says — measured by earlier ports, and the
+reason an earlier deop probe matched the failed `deop`'s own refusal), so the low-permission
+caller is a **LAN guest**: `lan open 0` (guest commands off, guests join at level 0) and a
+differential — the same guest runs `/help` and `/list` (level-0 commands answer), and only then
+is its refusal of the five gated usages evidence. The guest's parsed window must refuse each of
+`rinfo`/`ropen`/`rput`/`rmenu`/`rtake` and contain no `securitycraft reinforced` readout, no
+`securitycraft reinforcer` readout and no "Put … vanilla stairs" line. (No guest-screen
+assertion: a headless guest's `screen` query times out waiting for the game's reply — measured
+in `commandauthz-guest-probe.log` — so menu-opening is proven by the parsed refusal plus the
+owner's untouched menu below.) The owner path is re-proved after the guest leaves (`rinfo` answers
+`owner=set code=set`, `rmenu` shows the untouched empty menu), and phases 24/25/55's parsed
+conversions stand in the same leg. `SELFTEST=commandauthz` inverts the guest-`rinfo` refusal
+and ends `EXIT:1`. Honest rig note: the in-game leg proves the registration gate (the dispatcher
+refuses a level-0 player before the handler runs, so the guest sees the refusal, not the
+handler's line); the handler predicate itself is proven by the unit test above.
+
+### Verification (0.2.47, pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`;
+`BUILD_LOCAL` was left **unset** for test/lint/build (forwarded to the remote runner) and set
+**only** for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from the port dir, fits `--build
+11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs. Logs in `../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Red | **135 passed / 1 failed** (`commandauthz-red.log`) |
+| `cargo test --offline` | **136 passed**, 0 failed (`commandauthz-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`commandauthz-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before each) + `cmp` | byte-identical (`commandauthz-build.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (local lease, `BUILD_LOCAL=1`) | `0.2.47 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`commandauthz-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`commandauthz-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`commandauthz-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-6b52deacee2f built`, EXIT 0 (`commandauthz-launcher-build.log`) |
+| In-game PASS (phases 1–56) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-commandauthz-default.log`) |
+| `SELFTEST=commandauthz` | **FAIL + `EXIT:1`** at phase 56 (`securitycraft-e2e/e2e-11cd443-selftest-commandauthz.log`) |
+
+Recorded attempts (not gameplay results): the first default leg stopped at phase 56's own
+harness regex (the guest refusal is "Incorrect argument for command", absent from the first
+pattern — `e2e-11cd443-commandauthz-attempt1-regex.log`); the second stopped at the guest
+`screen` assertion (a headless guest's `screen` query times out — probe above, assertion
+removed — `e2e-11cd443-commandauthz-attempt2-screen.log`); the third stopped at phase 26's oak-log
+conversion (the pre-existing conversion flake family — `e2e-11cd443-commandauthz-attempt3-flake-oaklog.log`);
+the SELFTEST leg's first attempt stopped at phase 11b's documented module-stash flake
+(`e2e-11cd443-selftest-commandauthz-attempt1-flake-11b.log`). Each identical leg was retried
+unchanged (harness assertion fixes only) and then reached its verdict. The recurring truncated
+duplicate capture `repin-11cd443/e2e-default-slot.log` (byte-identical, sha256 `40019c04…c48`, to
+`slot-default-capture-23.log`) was again present and failing the `securitycraft` e2e-log form; it
+was renamed to `slot-default-capture-24.log`, following slices 23–47, and no new stray slot log
+appeared after the legs. No screenshot was taken
+for phase 56: the claim is parsed chat/state, stated explicitly; phase 18's pre-existing
+disguise screenshot assertion is unchanged and green in the same PASS leg.
+
+**Package.** `securitycraft.hmod`, **0.2.47**, **239,726 B**, SHA-256
+`039720f47d6b6c4de9f979bf61014dfb19e1aef807c898465165428d55b9e618`, **448 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.46 (`926f697f…c0d6ea`, 238,859 B): the bytes differ by the version
+string, the five `Command::op` registrations, the handler gate and its test.
+
+### Coverage added by this fix
+
+| Family | Status |
+|---|---|
+| `rinfo` below operator level (probing oracle) | **tested** — phase 56: level-0 LAN guest refused, no `securitycraft reinforced` readout in its parsed window; unit test `the_reinforcer_harness_commands_need_an_operator` |
+| `ropen`/`rput` below operator level (menu + conjured items) | **tested** — phase 56: guest refused both (parsed refusal windows), no "Put … vanilla stairs" line; owner's menu unchanged after (the headless guest's `screen` query times out — probe log — so no screen assertion is made) |
+| `rmenu`/`rtake` below operator level | **tested** — phase 56: guest refused, no readout / no take line in its window |
+| handler permission predicate under the registration gate | **unit test** — `the_reinforcer_harness_commands_need_an_operator` (136 tests) |
+| owner (op) path: `rinfo`/`rmenu` answers, reinforcer conversion | **tested** — phase 56 owner reads before/after the guest; phases 24/25/55 parsed conversions green in the same leg |
+| level-0 `info`/`cinfo` readouts | unchanged — out of the finding's scope (recorded, not gated here) |
+
+### Changelog (0.2.47)
+
+> The reinforcer harness commands `rinfo`, `rmenu`, `ropen`, `rput` and `rtake` are now
+> operator level 2 (`Command::op`), with the handler re-checking the source's permission before
+> any block is probed or any item is conjured into a live reinforcer menu (PR #1805 review:
+> level 0 let any player probe any block and duplicate items through the menu). Phase 56 proves
+> a level-0 LAN guest is refused all five while the owner's op path still answers, inverted by
+> `SELFTEST=commandauthz`; the conversion rules, save format and all earlier phases are
+> unchanged. Version 0.2.47.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+**Family:** the **polished tuff cube pair** (`reinforced_polished_tuff` → `minecraft:polished_tuff`),
+carried over unchanged from slice 47's `## Next slice`: the next reinforced-block family member
+after the tuff cube, from the same gap line *"the whole reinforced-block family"* (34 pairs
+carried of the jar's 521 reinforced blockstates; the tuff-family remainder is
+`reinforced_chiseled_tuff`, `reinforced_chiseled_tuff_bricks`, `reinforced_polished_tuff`,
+`reinforced_polished_tuff_slab`, `reinforced_polished_tuff_stairs`, `reinforced_tuff_brick_slab`,
+`reinforced_tuff_brick_stairs`, `reinforced_tuff_bricks`, `reinforced_tuff_slab`,
+`reinforced_tuff_stairs`). Tier **deep**, same conversion shape (a propertyless cube pair); no
+renderer, block entity or hook kind expected.
+Gate first: inventory the jar's `reinforced_polished_tuff` cube files (blockstate/model/item/loot
+with sha256s, zero `builtin/entity`, leaf parents resolving to an already-carried chain or a
+carried cube parent, and the 26.3 `minecraft:polished_tuff` schema/state count cited), stopping
+with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place `minecraft:polished_tuff`, convert with the
+carried reinforcer after closing any menu, and assert `securitycraft:reinforced_polished_tuff`
+from parsed `ctl block`; a new `SELFTEST=polished-tuff-cube` must invert the converted id and
+end `EXIT:1`. Phase 56 (command authorization), phase 55 (tuff cube), phase 54 (tuff wall) and
+the earlier pairs must stay green in the same leg.

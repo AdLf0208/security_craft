@@ -120,6 +120,7 @@
 #   SELFTEST=tuff-brick-wall tools/e2e.sh # phase 53 expects north NOT to be copied: exit 1
 #   SELFTEST=tuff-wall tools/e2e.sh # phase 54 expects north NOT to be copied: exit 1
 #   SELFTEST=tuff-cube tools/e2e.sh # phase 55 expects the tuff cube NOT to convert: exit 1
+#   SELFTEST=commandauthz tools/e2e.sh # phase 56 expects a level-0 guest rinfo to be ANSWERED: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -137,6 +138,7 @@ CTL=${CTL:-$PORT/target/horizon-cargo/fast/horizon-ctl}
 GAME=${GAME:-$PORT/target/horizon-cargo/fast/horizon-client}
 RES=${RES:-${HORIZON_RES:-/home/adlf/Desktop/horizon/.local/horizon-client/26.3}}
 SOCK=${SOCK:-/tmp/opencode/securitycraft-e2e.sock}
+GSOCK=${GSOCK:-/tmp/opencode/securitycraft-e2e-guest.sock}
 SELFTEST=${SELFTEST:-0}
 # CONTROL=1: prove the mod's ids are unknown on a game without the package.
 CONTROL=${CONTROL:-0}
@@ -168,6 +170,7 @@ rm -f "$SOCK"
 cd "$SCRATCH"
 
 ctl() { "$CTL" --socket "$SOCK" "$@"; }
+gctl() { "$CTL" --socket "$GSOCK" "$@"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 say() { echo "== $* =="; }
 block_name() { ctl block "$1" "$2" "$3" | jq -r '.block // "unknown"'; }
@@ -280,6 +283,7 @@ deny_cmd() { ctl chat "/securitycraft deny $1 $2 $3 $4" >/dev/null; ctl wait 4; 
 
 cleanup() {
     local status=$?
+    gctl quit >/dev/null 2>&1 || true
     ctl quit >/dev/null 2>&1 || true
     sleep 1
     rm -rf "$SCRATCH" || true
@@ -3557,6 +3561,108 @@ fi
 
 echo "PASS-tuff-cube: a placed vanilla minecraft:tuff converted to securitycraft:reinforced_tuff with no properties to copy (read from parsed ctl block); the tuff wall, tuff brick wall, sandstone wall, red sandstone wall, red nether brick wall, prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
+# 56. COMMAND AUTHORIZATION (PR #1805 review items 1/2/5): the reinforcer harness commands
+# rinfo/rmenu/ropen/rput/rtake are op level 2, handler-checked. At level 0 `rinfo` printed
+# block_at for ANY block at ANY coords (a remote probing oracle) and `ropen`+`rput` opened a
+# live reinforcer menu and conjured items into it without consuming inventory. `op`/`deop`
+# cannot make a non-operator on an integrated server (the owner's level survives deop, and an
+# earlier port's deop probe matched the failed deop's own refusal while staying level 4), so
+# the level-0 caller is a LAN guest (`lan open 0`: guest commands off, guests join at level 0)
+# and the proof is a differential: the same guest runs level-0 commands (/help, /list), and
+# only then is its refusal of the gated usages evidence. The owner (this script's player)
+# keeps the op path: rinfo answers and phases 24/25/55's parsed conversions stand in the same
+# leg. SELFTEST=commandauthz inverts the guest-rinfo refusal and ends EXIT:1.
+say "phase 56: the reinforcer harness commands are operator-only (a level-0 LAN guest is refused, the owner is not)"
+line=$(rinfo "$UNI_X" "$UNI_Y" "$UNI_Z"); echo "owner rinfo before the guest: $line"
+[ "$(field owner "$line")" = set ] && [ "$(field code "$line")" = set ] \
+    || fail "the owner could not rinfo the coded cube before the guest leg: $line"
+LAN_PORT=$(ctl lan open 0 | jq -r '.port')
+[ "$LAN_PORT" != "null" ] || fail "the host did not open its world to LAN"
+echo "  LAN port $LAN_PORT (guest commands off: a guest joins at level 0)"
+rm -f "$GSOCK"
+HORIZON_HOME=$SCRATCH/guest "$CTL" --socket "$GSOCK" launch \
+    --game "$GAME" --headless --resources "$RES" --no-pause >/dev/null
+sleep 3
+CONNECT=$(gctl connect "127.0.0.1:$LAN_PORT" Guest 2>&1 || true)
+echo "  guest connect: $CONNECT"
+JOINED=false
+for _ in $(seq 1 60); do
+    if [ "$(gctl status 2>/dev/null | jq -r '.server.joined // false')" = true ] \
+        && [ "$(gctl status 2>/dev/null | jq -r '.server.loaded // false')" = true ]; then
+        JOINED=true
+        break
+    fi
+    sleep 2
+done
+[ "$JOINED" = true ] || fail "the guest never joined the LAN world"
+gctl command "/help" >/dev/null
+HELP_REPLY=""
+for _ in $(seq 1 20); do
+    HELP_REPLY=$(gctl messages 12 | jq -r '.chat[]' 2>/dev/null | grep -m1 '^/' || true)
+    [ -n "$HELP_REPLY" ] && break
+    sleep 1
+done
+echo "  the level-0 guest runs /help: ${HELP_REPLY:-<none>}"
+[ -n "$HELP_REPLY" ] \
+    || fail "the level-0 guest cannot run /help, so a refusal below would prove nothing"
+gctl command "/list" >/dev/null
+LIST_REPLY=""
+for _ in $(seq 1 20); do
+    LIST_REPLY=$(gctl messages 6 | jq -r '.chat[]' 2>/dev/null | grep -m1 'players online' || true)
+    [ -n "$LIST_REPLY" ] && break
+    sleep 1
+done
+echo "  the level-0 guest runs /list: ${LIST_REPLY:-<none>}"
+[ -n "$LIST_REPLY" ] || fail "the level-0 guest cannot run /list either"
+guest_refused() { # guest_refused CMD... -> window on stdout; fails unless a refusal was parsed
+    gctl command "$*" >/dev/null
+    local window="" _i
+    for _i in $(seq 1 20); do
+        window=$(gctl messages 4 | jq -r '.chat[]' 2>/dev/null || true)
+        grep -qiE 'unknown or incomplete command|permission|incorrect argument|needs an operator' <<<"$window" && break
+        sleep 1
+    done
+    echo "  guest $*: $(tr '\n' ' ' <<<"$window")"
+    grep -qiE 'unknown or incomplete command|permission|incorrect argument|needs an operator' <<<"$window" \
+        || fail "a level-0 guest was not refused: $* -> $window"
+    printf '%s' "$window"
+}
+GUEST_WINDOW=$(guest_refused "/securitycraft rinfo $UNI_X $UNI_Y $UNI_Z")
+if [ "$SELFTEST" = commandauthz ]; then
+    grep -q '^securitycraft reinforced ' <<<"$GUEST_WINDOW" \
+        || fail "SELFTEST: expected a level-0 guest rinfo to be ANSWERED ($GUEST_WINDOW)"
+fi
+if grep -q '^securitycraft reinforced ' <<<"$GUEST_WINDOW"; then
+    fail "a level-0 guest received the rinfo readout (the probing oracle): $GUEST_WINDOW"
+fi
+GUEST_WINDOW=$(guest_refused "/securitycraft ropen")
+# No guest-screen assertion here: a headless guest's `screen` query times out waiting for the
+# game's reply (measured in commandauthz-guest-probe.log), so the menu-opening proof is the
+# parsed refusal above plus the owner's untouched menu after the guest leaves (below).
+GUEST_WINDOW=$(guest_refused "/securitycraft rput 1")
+if grep -q 'Put 1 vanilla stairs' <<<"$GUEST_WINDOW"; then
+    fail "a level-0 guest conjured an item into the reinforcer menu with rput: $GUEST_WINDOW"
+fi
+GUEST_WINDOW=$(guest_refused "/securitycraft rmenu")
+if grep -q '^securitycraft reinforcer ' <<<"$GUEST_WINDOW"; then
+    fail "a level-0 guest received the rmenu readout: $GUEST_WINDOW"
+fi
+GUEST_WINDOW=$(guest_refused "/securitycraft rtake")
+if grep -q 'Took the result' <<<"$GUEST_WINDOW"; then
+    fail "a level-0 guest took a reinforcer result with rtake: $GUEST_WINDOW"
+fi
+gctl quit >/dev/null 2>&1 || true
+sleep 1
+ctl lan close >/dev/null 2>&1 || true
+line=$(rinfo "$UNI_X" "$UNI_Y" "$UNI_Z"); echo "owner rinfo after the guest: $line"
+[ "$(field owner "$line")" = set ] && [ "$(field code "$line")" = set ] \
+    || fail "the owner lost rinfo after the guest leg: $line"
+line=$(rmenu_line); echo "owner rmenu after the guest: $line"
+[ "$(field input "$line")" = empty ] && [ "$(field result "$line")" = empty ] \
+    || fail "the guest's attempts changed the owner's reinforcer menu: $line"
+
+echo "PASS-commandauthz: a level-0 LAN guest ran /help and /list but was refused rinfo (no block readout for the coded cube), ropen (no menu opened), rput (nothing conjured), rmenu and rtake, while the owner still read rinfo/rmenu unchanged and the reinforcer conversions of phases 24/25/55 stand in the same leg; inverted by SELFTEST=commandauthz"
+
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
 echo "PASS-keypad-door: the passcode door saved its owner and code, a wrong code left both halves open=false, the owner's right code flipped both halves to open=true, and its scheduled tick closed them both; a vanilla iron door beside it opened on redstone with no code"
@@ -3565,5 +3671,5 @@ echo "PASS-smoker: the passcode smoker saved its owner and code, a wrong code le
 
 echo "PASS-furnace: the passcode furnace saved its owner and code, a wrong code left no menu and no slots, the right code opened its three-slot block-backed menu, raw iron and coal cooked into one iron ingot with the input consumed and lit=true, and the code and output survived a relaunch; an unprotected vanilla furnace opened with no code"
 
-echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code; the wider reinforced family converted a rotated vanilla oak_log[axis=x] into securitycraft:reinforced_oak_log with axis copied, inverted by SELFTEST=oak-log; the reinforced-oak-fence-gate pair copied facing, in_wall, open and powered from an open vanilla gate into securitycraft:reinforced_oak_fence_gate, inverted by SELFTEST=oak-fence-gate"
+echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code; the wider reinforced family converted a rotated vanilla oak_log[axis=x] into securitycraft:reinforced_oak_log with axis copied, inverted by SELFTEST=oak-log; the reinforced-oak-fence-gate pair copied facing, in_wall, open and powered from an open vanilla gate into securitycraft:reinforced_oak_fence_gate, inverted by SELFTEST=oak-fence-gate; and the reinforcer harness commands rinfo/rmenu/ropen/rput/rtake are operator-only — a level-0 LAN guest was refused all five with no readout, no menu and nothing conjured, while the owner's op path still answered (inverted by SELFTEST=commandauthz)"
 # The cleanup trap prints the run's exit status as the last line.

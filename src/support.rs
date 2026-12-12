@@ -2688,6 +2688,18 @@ fn reinforced_info(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<St
     ))
 }
 
+/// The level the reinforcer harness commands (`rinfo`/`rmenu`/`ropen`/`rput`/`rtake`) are
+/// registered at and gated on: 2, the game-master level `/data get block` needs (PR #1805 review:
+/// level 0 let any player probe any block with `rinfo` and conjure items into a live reinforcer
+/// menu with `rput`/`ropen` without consuming inventory).
+pub(crate) const OPERATOR_LEVEL: u8 = 2;
+
+/// Whether a command source may use a reinforcer harness command: an operator (level 2 or
+/// above), or the console (which always carries level 4).
+pub(crate) fn may_use_reinforcer_command(permission: mod_api::PermissionLevel) -> bool {
+    permission.level() >= OPERATOR_LEVEL
+}
+
 /// Answers a `/securitycraft` invocation, or `None` when it is not one.
 pub(crate) fn command(
     host: &mut dyn ServerHost,
@@ -2699,6 +2711,24 @@ pub(crate) fn command(
         _ => None,
     };
     let literals: Vec<&str> = invocation.literals.iter().map(String::as_str).collect();
+    // Defence in depth behind the `Command::op` registration (PR #1805): the dispatcher turns a
+    // below-level player away first, and this check answers a source that reaches the handler
+    // some other way (a function, a future dispatcher change) before any block is probed or any
+    // item conjured into a live menu.
+    if matches!(
+        literals.as_slice(),
+        ["securitycraft", "rinfo"]
+            | ["securitycraft", "rmenu"]
+            | ["securitycraft", "ropen"]
+            | ["securitycraft", "rput"]
+            | ["securitycraft", "rtake"]
+    ) && !may_use_reinforcer_command(event.source.permission())
+    {
+        return Some(format!(
+            "securitycraft {} needs an operator (permission level {OPERATOR_LEVEL}).",
+            literals[1]
+        ));
+    }
     match literals.as_slice() {
         ["securitycraft", "info"] => {
             let Some(mod_api::CommandArgumentValue::BlockPos(pos)) = invocation.argument("pos")
@@ -3189,6 +3219,20 @@ mod tests {
         assert_eq!(KEYPAD_DOOR_ENTITY, "keypad_door");
         assert_eq!(passcode_label(KEYPAD_DOOR), Some("door"));
         assert_eq!(passcode_label(TRAPDOOR), Some("trapdoor"));
+    }
+
+    #[test]
+    fn the_reinforcer_harness_commands_need_an_operator() {
+        use mod_api::PermissionLevel;
+        assert!(
+            !may_use_reinforcer_command(PermissionLevel::All),
+            "every player must not probe or conjure through the reinforcer commands"
+        );
+        assert!(!may_use_reinforcer_command(PermissionLevel::Moderators));
+        assert!(may_use_reinforcer_command(PermissionLevel::Gamemasters));
+        assert!(may_use_reinforcer_command(PermissionLevel::Admins));
+        assert!(may_use_reinforcer_command(PermissionLevel::Owners));
+        assert_eq!(OPERATOR_LEVEL, 2);
     }
 
     #[test]
