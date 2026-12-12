@@ -8247,24 +8247,193 @@ Skills: superpowers/using-superpowers,writing-plans,test-driven-development,syst
 
 
 
+
+## Slice 43 — the six-property red sandstone wall pair — 0.2.42
+
+**Slice.** The verbatim `## Next slice` of slice 42: the **red sandstone wall pair**
+(`reinforced_red_sandstone_wall` → `minecraft:red_sandstone_wall`), the next remaining
+jar wall in the jar's lang/alphabetical wall order, in the same conversion shape as phases 30–50,
+gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged).
+Class **content**, tier **deep**; the delivered shape is unchanged (one more conversion pair,
+static jar meshes, one pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new
+block entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/loot
+filenames, the loot entry's `name` and `random_sequence`, the shaped recipe's result id (from
+`securitycraft:reinforced_red_sandstone`) and the lang line "Reinforced Red Sandstone
+Wall" — is **`securitycraft:reinforced_red_sandstone_wall`**, distinct from the jar's separate
+cube `reinforced_red_sandstone` (the recipe ingredient; the cube id is the wall stem without
+`_wall`, and there is no plural `reinforced_red_sandstones`). That is the id this slice carries and
+converts to/from `minecraft:red_sandstone_wall`. Cube-versus-wall disambiguation is in the
+inventory log (the cube's blockstate/model/loot present with the cube id).
+
+**Gate first — no renderer gap.**
+[`redsandstone-wall-inventory.log`](../../_shared/evidence/securitycraft/redsandstone-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded: blockstate `b196f5f1…`, post `3604a907…`, side
+`276606e8…`, side_tall `26e5099a…`, inventory/item `2dc3170a…`, loot `07f3c4fe…`); **zero
+`builtin/entity`** (0 hits in 7 files); every leaf parents to the **already-carried**
+`template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/red_sandstone` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:red_sandstone_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no
+missing parent → proceeded (no `blocked(<symbol>)`). The same inventory walks the jar's 25 walls:
+21 carried before this slice, 4 remaining, in the jar's lang/alphabetical wall order (… red nether brick
+(carried, phase 50), red sandstone, sandstone, tuff brick, tuff); next after red sandstone
+in lang order is `reinforced_sandstone_wall`.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held twenty-nine pairs and `converted_properties` had no red sandstone
+arm. Forwarded `cargo test --offline`
+([`redsandstone-wall-red.log`](../../_shared/evidence/securitycraft/redsandstone-wall-red.log)):
+**125 passed / 2 failed**, EXIT 101 — pair map `None` vs
+`Some("securitycraft:reinforced_red_sandstone_wall")`; six-property copy left the bare id.
+
+`PAIRS` gained the thirtieth pair (and grew to 30 entries), both red sandstone wall ids were added to the `WALL_PROPERTIES` arm, and
+the item and both wall ids were bound in `Hooks::register`.
+**127 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the thirtieth conversion
+  pair in both directions and the twenty-second wall set copying all six properties in canonical
+  order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:red_sandstone_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/red_sandstone`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both red sandstone wall ids — the same tool-gated,
+  block-scoped conversion proven for the earlier walls.
+- **Harness**: `tools/e2e.sh` phase 51 — place
+  `minecraft:red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 50's cell and
+  its diagonal-stone floor lines), close any menu, convert with the carried reinforcer,
+  assert the reinforced id and all six values from parsed `ctl block`;
+  `SELFTEST=red-sandstone-wall` inverts `north` and ends `EXIT:1`.
+- **Version**: bumped to **0.2.42** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.42)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner) and set **only**
+for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from the port dir, fits `--build
+11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs the port's ladder already requires. Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`redsandstone-wall-inventory.log`) |
+| Red | **125 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **127 passed**, 0 failed (`redsandstone-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`redsandstone-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`redsandstone-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from `ports/securitycraft`) | `0.2.42 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`redsandstone-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`redsandstone-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`redsandstone-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-8c43fcdb7115 built`, EXIT 0 (`redsandstone-wall-launcher-build.log`) |
+| In-game PASS (phases 1–51) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-red-sandstone-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=red-sandstone-wall` | **FAIL + `EXIT:1`** at phase 51 (`securitycraft-e2e/e2e-11cd443-selftest-red-sandstone-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 51 quoted from the default leg:
+
+```
+vanilla red sandstone wall before: minecraft:red_sandstone_wall / minecraft:red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+red sandstone wall after the reinforcer: securitycraft:reinforced_red_sandstone_wall / securitycraft:reinforced_red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-red-sandstone-wall: a placed vanilla red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_red_sandstone_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`,
+`west=none`) are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase
+31 (mossy cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall),
+phase 34 (end stone-brick wall), phase 35 (andesite wall), phase 36 (blackstone wall), phase 37
+(brick wall), phase 38 (cobbled deepslate wall), phase 39 (deepslate brick wall), phase 40
+(deepslate tile wall), phase 41 (diorite wall), phase 42 (granite wall), phase 43 (mud brick
+wall), phase 44 (nether brick wall), phase 45 (polished blackstone brick wall), phase 46
+(polished blackstone wall), phase 47 (polished deepslate wall), phase 48 (polished tuff wall),
+phase 49 (prismarine wall), phase 50 (red nether brick wall) and every earlier phase stay green
+in the same leg.
+`SELFTEST=red-sandstone-wall` inverts `north` and fails exactly there: "expected north NOT
+to be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed `ctl block`
+state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot assertion is
+unchanged and green in the same PASS leg. No screenshot was taken for phase 51.
+
+**Recorded flakes/tidies (not gameplay results).** None in the gameplay legs: the default leg
+passed phases 1–51 on its first attempt and the selftest failed at its own assertion on its
+first attempt. The launcher build needed retries for the machine-wide native-build lock
+(other ports' `native-build` runs): two attempts exited 10 with "A native build or cache
+cleanup is running", then a retrying lease succeeded (`redsandstone-wall-launcher-build.log`).
+The duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical, 83,144 B, sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48`, to
+`slot-default-capture-14.log` and the other captures) was again present; it was renamed to
+`slot-default-capture-19.log`, following slices 23–42. The canonical PASS/FAIL verdict logs are
+untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_red_sandstone_wall` block/item → `minecraft:red_sandstone_wall` conversion | **tested** — phase 51 (in-game at `11cd443`), inverted by `SELFTEST=red-sandstone-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 51: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla red sandstone wall) | **unit test** `a_red_sandstone_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `redsandstone-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35, blackstone wall phase 36, brick wall phase 37, cobbled deepslate wall phase 38, deepslate brick wall phase 39, deepslate tile wall phase 40, diorite wall phase 41, granite wall phase 42, mud brick wall phase 43, nether brick wall phase 44, polished blackstone brick wall phase 45, polished blackstone wall phase 46, polished deepslate wall phase 47, polished tuff wall phase 48, prismarine wall phase 49, red nether brick wall phase 50 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.42**, **227,913 B**, SHA-256
+`88878c6a9aa00d617c2ed896c1b01139bd0971cc3f93d64fe007f2c12198ac40`, **415 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.41 (`d972e569…e8`, 224,727 B, 406 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's red sandstone wall recipes are not carried**, exactly as for the other walls:
+   they need `securitycraft:reinforced_red_sandstone`, the separate cube block (not yet
+   carried); the reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.41: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by a stash that is not
+   saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the earlier walls.
+4. **Harness floor under the wall teleport spots** (phases 30–51): one diagonal stone two blocks
+   below the tp point, stopping the fall at wall-face eye height (slice 37's fix, reused verbatim
+   in phase 51); no gameplay assertion changed.
+
+### Changelog (0.2.42)
+
+> The red sandstone wall pair is carried and proven in game at pin `11cd443`: the jar's
+> nine-way multipart blockstate, four leaf meshes, item model and loot table (zero
+> `builtin/entity`, parents into the carried wall template chain), a thirtieth conversion pair
+> copying all six wall properties in canonical order, and the tool-gated block-scoped tool part
+> bound to both ids. Phase 51 converts a placed
+> `minecraft:red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_red_sandstone_wall` with all six values read from parsed
+> `ctl block`, inverted by `SELFTEST=red-sandstone-wall`; phases 30–50 and all earlier
+> phases stay green in the same leg. Version 0.2.42.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
 ## Next slice
 
-**Family:** the **red sandstone wall pair** (`reinforced_red_sandstone_wall` →
-`minecraft:red_sandstone_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
-order (…, red nether brick (carried, phase 50), **red sandstone**, sandstone, …) and the same
-gap line *"the whole reinforced-block family"* (4 jar walls remain after this slice; verified
+**Family:** the **sandstone wall pair** (`reinforced_sandstone_wall` →
+`minecraft:sandstone_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
+order (…, red sandstone (carried, phase 51), **sandstone**, tuff brick, tuff) and the same
+gap line *"the whole reinforced-block family"* (3 jar walls remain after this slice; verified
 from the jar during this slice's inventory walk: lang-order remaining walls are
-reinforced_red_sandstone_wall, reinforced_sandstone_wall,
-reinforced_tuff_brick_wall, reinforced_tuff_wall). Tier **deep**, same conversion shape; no
-renderer, block entity or hook kind expected. Gate first: inventory the jar's red sandstone
+reinforced_sandstone_wall, reinforced_tuff_brick_wall, reinforced_tuff_wall). Tier **deep**, same conversion shape; no
+renderer, block entity or hook kind expected. Gate first: inventory the jar's sandstone
 wall meshes (leaf parents into the carried `template_reinforced_wall_*` chain), confirm
 zero `builtin/entity` and the 26.3 six-property schema (324 states), stopping with
 `blocked(<symbol>)` if a renderer is needed.
 
 **In-game assertion that would prove it:** place
-`minecraft:red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
-with the same solid-neighbour rig (west open for a clickable face; reuse phase 50's cell, do not
+`minecraft:sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 51's cell, do not
 recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
 reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
-`ctl block`; a new `SELFTEST=red-sandstone-wall` must invert `north` and end `EXIT:1`. The
-red nether brick wall phase 50 and the earlier pairs must stay green in the same leg.
+`ctl block`; a new `SELFTEST=sandstone-wall` must invert `north` and end `EXIT:1`. The
+red sandstone wall phase 51 and the earlier pairs must stay green in the same leg.
