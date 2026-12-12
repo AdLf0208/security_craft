@@ -32,6 +32,7 @@
     "securitycraft:reinforced_mud_brick_wall",
     "securitycraft:reinforced_nether_brick_wall",
     "securitycraft:reinforced_polished_blackstone_brick_wall",
-    "securitycraft:reinforced_polished_blackstone_wall"
+    "securitycraft:reinforced_polished_blackstone_wall",
+    "securitycraft:reinforced_polished_deepslate_wall"
   ]
 }
