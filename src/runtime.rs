@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 38] = [
+    const PAIRS: [(&str, &str); 39] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1036,6 +1036,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "securitycraft:reinforced_polished_tuff_slab",
             "minecraft:polished_tuff_slab",
         ),
+        (
+            "securitycraft:reinforced_polished_tuff_stairs",
+            "minecraft:polished_tuff_stairs",
+        ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -1057,11 +1061,19 @@ pub fn may_convert(owner: Option<u128>, player: u128) -> bool {
     owner.is_none_or(|owner| owner == player)
 }
 
-/// The blockstate properties the oak-stair pair and its vanilla counterpart
+/// The blockstate properties the stair pairs and their vanilla counterparts
 /// share. Upstream's `IReinforcedBlock.convertTo*` copies every property of the
-/// source state the target also declares; the artefact's stair declares exactly
-/// these three.
-pub const CONVERTED_PROPERTIES: [&str; 3] = ["facing", "half", "shape"];
+/// source state the target also declares; the artefact's
+/// `ReinforcedStairsBlock` declares FACING, HALF, SHAPE and its own
+/// WATERLOGGED (it implements `SimpleWaterloggedBlock`; default
+/// facing=north, half=bottom, shape=straight, waterlogged=false), and 26.3's
+/// stair schemas declare the same four (80 states). The jar blockstates
+/// (40 variants) omit waterlogged only because the meshes do not vary by
+/// it, as the wall/fence blockstates do; slice 16's three-property set
+/// followed the blockstate and dropped it, corrected here for both stair
+/// pairs (the oak slice's in-game leg used waterlogged=false, the default,
+/// so its state is unchanged).
+pub const CONVERTED_PROPERTIES: [&str; 4] = ["facing", "half", "shape", "waterlogged"];
 
 /// The single property the oak-log pair declares, in both the jar's blockstate
 /// and the 26.3 `minecraft:oak_log` schema.
@@ -1136,6 +1148,9 @@ pub const WALL_PROPERTIES: [&str; 6] = ["east", "north", "south", "up", "waterlo
 pub fn converted_properties(target: &str) -> &'static [&'static str] {
     match target {
         "minecraft:oak_stairs" | "securitycraft:reinforced_oak_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:polished_tuff_stairs" | "securitycraft:reinforced_polished_tuff_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
         "minecraft:oak_log" | "securitycraft:reinforced_oak_log" => &LOG_PROPERTIES,
         "minecraft:oak_slab" | "securitycraft:reinforced_oak_slab" => &SLAB_PROPERTIES,
         "minecraft:polished_tuff_slab" | "securitycraft:reinforced_polished_tuff_slab" => {
@@ -1209,11 +1224,9 @@ pub fn converted_state(source: &str, target: &str) -> String {
     let properties = converted_properties(target);
     // Serialised states are `id[prop=value,...]`; a block with no properties is
     // just the id. Only the properties the pair shares are carried over: a
-    // property the target does not declare is dropped (e.g. the stair pair
-    // drops `waterlogged`, while the slab pair declares and copies it; the gate
-    // pair declares and copies all four, the fence pair all five and the wall
-    // pairs all six), exactly as `defaultBlockState.hasProperty(property)`
-    // filters it upstream.
+    // property the target does not declare is dropped (the stair, slab, gate,
+    // fence and wall pairs declare and copy `waterlogged` among their sets),
+    // exactly as `defaultBlockState.hasProperty(property)` filters it upstream.
     let Some((_, rest)) = source.split_once('[') else {
         return target.to_owned();
     };
@@ -1234,7 +1247,7 @@ pub fn converted_state(source: &str, target: &str) -> String {
         return target.to_owned();
     }
     // `properties` is in the canonical alphabetical order the target state's
-    // serialisation uses (facing/half/shape, or axis).
+    // serialisation uses (facing/half/shape/waterlogged, or axis).
     let names = properties
         .iter()
         .zip(copied.iter())
@@ -2045,11 +2058,14 @@ mod tests {
             converted_state("securitycraft:reinforced_stone", "minecraft:stone"),
             "minecraft:stone"
         );
-        // Properties outside the shared set are not copied.
+        // The artefact ReinforcedStairsBlock declares its own WATERLOGGED
+        // (it implements SimpleWaterloggedBlock), so waterlogged is copied
+        // too; the earlier drop of it followed the model-invariant jar
+        // blockstate, which omits it as the wall/fence blockstates do.
         let with_other = "securitycraft:reinforced_oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=true]";
         assert_eq!(
             converted_state(with_other, "minecraft:oak_stairs"),
-            "minecraft:oak_stairs[facing=north,half=bottom,shape=straight]"
+            "minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=true]"
         );
     }
 
@@ -3482,6 +3498,47 @@ mod tests {
                 "minecraft:polished_tuff_slab"
             ),
             "minecraft:polished_tuff_slab"
+        );
+    }
+
+    #[test]
+    fn a_polished_tuff_stairs_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the polished tuff stairs
+        // with its vanilla counterpart.
+        assert_eq!(
+            converted_block("minecraft:polished_tuff_stairs", true),
+            Some("securitycraft:reinforced_polished_tuff_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_polished_tuff_stairs", false),
+            Some("minecraft:polished_tuff_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_polished_tuff_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock; default
+        // north/bottom/straight/false), and 26.3's
+        // minecraft:polished_tuff_stairs declares the same four (80
+        // states), so convertTo* copies all four.
+        assert_eq!(
+            converted_state(
+                "minecraft:polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_polished_tuff_stairs"
+            ),
+            "securitycraft:reinforced_polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_tuff_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:polished_tuff_stairs"
+            ),
+            "minecraft:polished_tuff_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_polished_tuff_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
         );
     }
 }

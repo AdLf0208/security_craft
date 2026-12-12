@@ -10071,39 +10071,254 @@ new content entries plus its conversion rule and glue.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
 
+## Slice 52 — the polished tuff stairs pair copying facing, half, shape and waterlogged — 0.2.52
+
+**Slice.** The verbatim Next slice of slice 51: the polished tuff stairs pair
+(`reinforced_polished_tuff_stairs` -> `minecraft:polished_tuff_stairs`), the next
+reinforced-block family member after the polished tuff slab, gate-green at pin
+`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (mixins `e59da909` unchanged).
+Class content, tier deep; the delivered shape is unchanged (one more conversion
+pair in the existing single pair table, static jar meshes, the tool-gated item
+conversion the earlier pairs use, and the stairs property set) — no new block
+entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The stairs' own id —
+blockstate, straight/inner/outer model, item model and loot filenames, the loot
+entry name and random_sequence, the lang line "Reinforced Polished Tuff Stairs"
+and the stonecutting recipe producing it from reinforced tuff — is
+`securitycraft:reinforced_polished_tuff_stairs`. Its blockstate has forty
+variants keyed on facing, half and shape (straight to the stairs mesh, inner
+shapes to the inner mesh, outer shapes to the outer mesh). That is the id this
+slice carries and converts to and from `minecraft:polished_tuff_stairs`.
+
+**Gate first — no renderer gap, and the waterlogged ruling settled.**
+[`polishedtuffstairs-inventory.log`](../../_shared/evidence/securitycraft/polishedtuffstairs-inventory.log):
+the jar's blockstate, three meshes, item model and loot table inventoried
+byte-for-byte (sha256s recorded: blockstate `f56bf08b`, straight model
+`a53bb936`, inner model `1d2db8bf`, outer model `83c5f9f3`, item model
+`66ddb702`, loot `a75ac838`); zero builtin/entity (0 hits in 10 files scanned,
+including the parents); the leaf parents into the already-carried reinforced
+stair parents (`reinforced_stairs`, `reinforced_inner_stairs` and
+`reinforced_outer_stairs`, all byte-identical to the jar, sha256 `b4afc200`,
+`9bc1da66` and `a35175a7`, ending at vanilla `block/block` and
+`reinforced_block`, byte-identical); the prepared 26.3 `model-states.json`
+(re-derived at this gate, not assumed from the oak stairs) declares
+`minecraft:polished_tuff_stairs` with schema facing (east/north/south/west) by
+half (bottom/top) by shape (inner_left/inner_right/outer_left/outer_right/
+straight) by waterlogged (false/true), 80 states — the same schema as
+`minecraft:oak_stairs`.
+
+The ruling the brief required settling explicitly: the jar blockstate's forty
+variants omit waterlogged because the meshes do not vary by it (the same
+omission as the wall and fence blockstates, whose slices copy waterlogged),
+and slice 16's oak-stair set (`CONVERTED_PROPERTIES`, facing/half/shape only)
+followed the blockstate and dropped it. Against that, the artefact class
+`ReinforcedStairsBlock` declares its own `public static final BooleanProperty
+WATERLOGGED` alongside FACING, HALF and SHAPE, implements
+`SimpleWaterloggedBlock`, and its constructor registers the default state
+facing=north, half=bottom, shape=straight, waterlogged=false (javap of the
+jar class, quoted in the gate log). Upstream `convertTo*` copies every source
+property the target declares, and the target declares waterlogged, so the
+settled ruling is: copy facing, half, shape and waterlogged. The same
+correction is applied to the oak stair set in this slice: slice 16's in-game
+leg placed waterlogged=false, the default, so its expected converted state is
+unchanged and phase 25 stays green in the same leg. No renderer, no missing
+parent -> proceeded (no blocked symbol, and not blocked on the ruling).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to
+`src/runtime.rs` (plus the corrected oak waterlogged expectation) while the
+pair table still held thirty-eight pairs and the stairs set held three.
+Forwarded `cargo test --offline` `BUILD_LOCAL` unset
+([`polishedtuffstairs-red.log`](../../_shared/evidence/securitycraft/polishedtuffstairs-red.log)):
+143 passed / 3 failed, EXIT 101 — pair map None vs the polished tuff stairs,
+converted state bare id vs the expected four-property copy, and the oak
+waterlogged copy.
+
+The pair table gained the thirty-ninth pair (grew to 39 entries) — the same
+single table the walls, cubes, oak stairs and oak slab ride;
+`converted_properties` selects the existing stairs set (now four properties)
+for both polished tuff stairs ids and for the corrected oak ids; the item was
+bound in `Hooks::register` to the reinforced item part only (the cube, slab
+and oak stairs precedent: conversion runs on the tool use, no block-scoped
+part). 146 tests pass.
+
+**Authorization note (why phase 61 is unaffected by 0.2.47).** The harness
+calls the reinforcer in phase 61 as the owner (op) player through gameplay
+interact with the carried reinforcer item selected — the same path phases
+24, 25, 27, 55, 57, 58, 59 and 60 use — not through the op-gated reinforcer
+harness commands. Phase 56's level-0 guest refusal therefore cannot block
+the conversion, and it stays green in the same leg (owner op path answers
+after the guest leaves).
+
+### What the slice adds
+
+- Pure rules (`runtime::converted_block`, `converted_properties`,
+  `converted_state`): the thirty-ninth conversion pair in both directions,
+  copying facing, half, shape and waterlogged for the stairs; the oak stair
+  set corrected to the same four (above).
+- Carried content: the jar's forty-variant blockstate, straight, inner and
+  outer meshes and item model byte-for-byte, a 26.3 item definition, block
+  declaration (polished tuff stairs template, hardness 1.5), single-item loot
+  table (see deviation 1), lang line, creative-tab and pickaxe-tag entries.
+  No new texture and no new parent: the meshes use the vanilla polished tuff
+  texture through the carried reinforced stair parents.
+- Glue: the new block item bound to the reinforced item part — nothing else;
+  the tool parts already bound convert it.
+- Harness: `tools/e2e.sh` phase 61 — place
+  `minecraft:polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+  in phase 55's cell, close any menu, convert with the carried reinforcer
+  (gameplay interact by the owner), assert the reinforced id with all four
+  properties copied from parsed ctl block; `SELFTEST=polished-tuff-stairs`
+  inverts the waterlogged copy and ends EXIT:1.
+- Version: bumped to 0.2.52 (`horizon-mod.toml` and `Cargo.toml`).
+
+### Verification (pin 11cd443, 0.2.52)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with
+`CARGO_INCREMENTAL=0`; `BUILD_LOCAL` was left unset for forwarded
+test/lint/build and set only for the scoped local check/fits lease
+(`HORIZON_SDK_BASE` to the 11cd443 channel, from the port dir, fits against
+the full pin), the launcher step and the offscreen e2e legs the port's
+ladder requires, as in slices 49-51. Logs in `../_shared/evidence/securitycraft/`
+(canonical e2e copies in `../_shared/evidence/securitycraft-e2e/` and
+`repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | jar blockstate/models/loot inventoried with sha256s, 0 builtin/entity in 10 files, parents reinforced_stairs/reinforced_inner_stairs/reinforced_outer_stairs already carried byte-identical, 26.3 polished tuff stairs facing by half by shape by waterlogged, 80 states, ReinforcedStairsBlock declares its own WATERLOGGED (polishedtuffstairs-inventory.log) |
+| Red | 143 passed / 3 failed, pair map, four-property copy and the corrected oak copy (above) |
+| `cargo test --offline` | 146 passed, 0 failed (polishedtuffstairs-test.log, copied to sdk-test.log) |
+| `cargo fmt --check` + clippy -D warnings | exit 0, 0 warnings (polishedtuffstairs-lint.log, copied to sdk-clippy.log) |
+| `cargo horizon-mod build` twice + sha compare | byte-identical, bc974f84 both times (polishedtuffstairs-build1.log, build2.log) |
+| check + fits (local lease, BUILD_LOCAL=1, HORIZON_SDK_BASE to the 11cd443 channel, from ports/securitycraft) | 0.2.52 native-mod format native-1/11cd443/e59da909 for 26.3, 11cd443 made for, CHECK_EXIT:0 FITS_EXIT:0 (polishedtuffstairs-check-fits-local.log) |
+| verify-sdk-package | 1/1, package matches the tree, EXIT 0 (polishedtuffstairs-verify-sdk-package.log, re-run after this notes edit, still 1/1) |
+| check-recipe-types | securitycraft ok, EXIT 0 (polishedtuffstairs-check-recipe-types.log) |
+| Launcher build | compiling securitycraft (1 of 1), native-11cd443-e2c106f4da0b built, EXIT 0 (polishedtuffstairs-launcher-build.log) |
+| In-game PASS (phases 1-61) | PASS + EXIT:0 (securitycraft-e2e/e2e-11cd443-polishedtuffstairs-default.log, copy in repin-11cd443/) |
+| SELFTEST=polished-tuff-stairs | FAIL + EXIT:1 at phase 61 (securitycraft-e2e/e2e-11cd443-selftest-polishedtuffstairs.log, copy in repin-11cd443/) |
+
+Phase 61 quoted from the default leg:
+
+```
+vanilla polished tuff stairs before: minecraft:polished_tuff_stairs / minecraft:polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the polished tuff stairs conversion: playing
+reinforcer on the vanilla polished tuff stairs: {"block":{"block":"securitycraft:reinforced_polished_tuff_stairs","loaded":true,"pos":[89,101,77],"state":"securitycraft:reinforced_polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"},"block_before":"minecraft:polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]","changed":true,"inventory_change":{},"ok":true,"screen":"container"}
+polished tuff stairs after the reinforcer: securitycraft:reinforced_polished_tuff_stairs / securitycraft:reinforced_polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-polished-tuff-stairs: a placed vanilla minecraft:polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_polished_tuff_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green
+EXIT:0
+```
+
+The converted id and state are read from the parsed ctl block, and phase 60
+(polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58
+(chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command
+authorization), phase 55 (tuff cube), phase 54 (tuff wall) and every earlier
+phase stay green in the same leg, including phase 25 (oak stairs, now copying
+waterlogged=false, its placed value). `SELFTEST=polished-tuff-stairs` inverts
+the waterlogged copy and fails exactly there: expected waterlogged NOT to be
+copied, EXIT:1. No new screenshot leg for this pair: the claim is parsed ctl
+block state, stated explicitly; the leg's pre-existing phase-18 disguise
+screenshot assertion is unchanged and green in the same PASS leg. No
+screenshot was taken for phase 61.
+
+Recorded tidies (not gameplay results). Both legs reached their verdicts on
+their first game attempts (default phases 1-61 PASS + EXIT:0; selftest failed
+at its own phase-61 assertion, EXIT:1). The duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical to captures 24-28,
+83,144 B, sha256 40019c04) was again present before the legs; it was renamed
+to `slot-default-capture-29.log`, following slices 23-51, and no new stray
+slot log appeared after the legs. The slot-wrapper captures are kept as
+`polishedtuffstairs-e2e-{default,selftest}-slot.log` (written with braces in
+the slice report). The canonical PASS/FAIL verdict logs are untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_polished_tuff_stairs block/item -> minecraft:polished_tuff_stairs conversion | tested — phase 61 in game at 11cd443, inverted by SELFTEST=polished-tuff-stairs |
+| facing, half, shape and waterlogged copied (non-default east/top/inner_left/true) | tested — phase 61, all four values read from parsed ctl block; unit tests a_polished_tuff_stairs_pair_converts_both_ways and converting_a_polished_tuff_stairs_copies_all_four_properties |
+| oak stairs waterlogged now copied (the settled ruling applied to the earlier pair) | tested — unit test converting_copies_the_shared_blockstate_properties (true copied); phase 25 stays green in the same leg with its placed waterlogged=false |
+| reverse conversion (reinforced polished tuff stairs -> vanilla stairs) | unit test (above) |
+| carried jar meshes, parent chain and 26.3 80-state schema | tested — polishedtuffstairs-inventory.log |
+| op-gated reinforcer harness commands do not block the owner's gameplay conversion | tested — phase 56 guest refusal + owner reads, and phase 61 conversion via gameplay interact after closing any menu, green in the same leg |
+| phases 54-60 (tuff wall, tuff cube, command authorization, polished tuff cube, chiseled tuff cube, chiseled tuff bricks cube, polished tuff slab) green in the same leg | tested — phases 1-61 green in the same leg at 11cd443 |
+| remaining reinforced family | not ported — 482 of the jar's 521 reinforced blockstates remain uncarried (39 carried), including the tuff-family remainder (reinforced_tuff_brick_slab, reinforced_tuff_brick_stairs, reinforced_tuff_bricks, reinforced_tuff_slab, reinforced_tuff_stairs) and the other wood, stone, glass and copper families |
+
+Package. `securitycraft.hmod`, 0.2.52, 251,812 B, SHA-256
+`bc974f84233fcbdc5d1af10e567e93776a3773452042e99c69edc5a340ca6194`, 481
+entries, no packed Cargo.lock. Supersedes 0.2.51 (`0b66b99a`, 248,349 B,
+473 entries): the bytes differ by the version string and this pair's eight
+new content entries plus its conversion rule, glue and the oak stairs
+waterlogged correction.
+
+### Deviations recorded by this slice
+
+1. The jar recipes producing reinforced_polished_tuff_stairs are not carried,
+   exactly as for the other pairs: the crafting and stonecutting recipes from
+   reinforced tuff cite it; the reinforcer supplies the converted blocks
+   instead. The jar loot table (single item, survives_explosion) is carried
+   byte-for-byte.
+2. The state rides the position-keyed stash, as in earlier slices: simple
+   reinforced blocks have no block entity, so upstream save-set-load-back is
+   approximated by a stash that is not saved.
+3. Hardness 1.5, iron-block sounds: the port's reinforced-family convention
+   (inherited vanilla polished tuff hardness; the stable sound group used
+   for every reinforced pair).
+4. The oak stairs set is corrected by this slice (waterlogged copied), as
+   recorded in the gate above: slice 16 dropped it following the jar
+   blockstate's model-invariant variants. No in-game state changes for the
+   oak pair's proven leg, which placed the default waterlogged=false.
+
+### Changelog (0.2.52)
+
+> The polished tuff stairs pair is carried and proven in game at pin 11cd443:
+> the jar forty-variant blockstate, straight, inner and outer meshes and item
+> model byte-for-byte (zero builtin/entity, parents into the already-carried
+> reinforced stair parents), a thirty-ninth conversion pair in the existing
+> single pair table copying facing, half, shape and waterlogged (26.3
+> minecraft:polished_tuff_stairs declares facing by half by shape by
+> waterlogged, eighty states, and the artefact ReinforcedStairsBlock declares
+> its own WATERLOGGED and implements SimpleWaterloggedBlock, settling the
+> ruling the oak stair set had dropped; the oak set is corrected to the same
+> four), and the block item bound to the reinforced item part. Phase 61
+> converts a placed
+> minecraft:polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+> to securitycraft:reinforced_polished_tuff_stairs with all four properties
+> copied, read from parsed ctl block via the owner's gameplay interact after
+> closing any menu (the op-gated harness commands of phase 56 are not used
+> and stay green), inverted by SELFTEST=polished-tuff-stairs; phases 60, 59,
+> 58, 57, 56, 55 and 54 and all earlier phases stay green in the same leg.
+> Version 0.2.52.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
 ## Next slice
 
-Family: the polished tuff stairs pair (`reinforced_polished_tuff_stairs` ->
-`minecraft:polished_tuff_stairs`), the next reinforced-block family member
-after the polished tuff slab, from the same gap line (the whole
-reinforced-block family; 38 pairs carried of the jar's 521 reinforced
-blockstates, 483 remaining; the tuff-family remainder is
-reinforced_polished_tuff_stairs, reinforced_tuff_brick_slab,
+Family: the tuff brick slab pair (`reinforced_tuff_brick_slab` ->
+`minecraft:tuff_brick_slab`), the next reinforced-block family member after
+the polished tuff stairs, from the same gap line (the whole reinforced-block
+family; 39 pairs carried of the jar's 521 reinforced blockstates, 482
+remaining; the tuff-family remainder is reinforced_tuff_brick_slab,
 reinforced_tuff_brick_stairs, reinforced_tuff_bricks, reinforced_tuff_slab,
-reinforced_tuff_stairs). Tier deep, same conversion shape as the oak stairs
-pair (copying facing, half and shape) subject to the waterlogged ruling
-below; no renderer, block entity or hook kind expected.
+reinforced_tuff_stairs). Tier deep, same conversion shape as the polished
+tuff slab pair (copying type and waterlogged; the slab waterlogged ruling is
+already settled by ReinforcedSlabBlock); no renderer, block entity or hook
+kind expected.
 
-Gate first: inventory the jar reinforced_polished_tuff_stairs files
-(blockstate with its facing/half/shape variants, three meshes, item model
-and loot with sha256s, zero builtin/entity, leaf parents resolving to the
-already-carried reinforced stairs parents, and the 26.3
-minecraft:polished_tuff_stairs schema and state count re-derived at that
-gate, not assumed from this one), and settle the waterlogged ruling
-explicitly for stairs before coding: the artefact ReinforcedStairsBlock
-class pool names WATERLOGGED while the oak stair pair's carried set copies
-only facing, half and shape — if the gate cannot settle it, stop with
-blocked on the ruling rather than guessing. Stop with blocked(symbol) if a
-renderer is needed.
+Gate first: inventory the jar reinforced_tuff_brick_slab files (blockstate
+with its type variants, slab and slab-top meshes, item model and loot with
+sha256s, zero builtin/entity, leaf parents resolving to the already-carried
+reinforced slab parents, the double variant's mesh, and the 26.3
+minecraft:tuff_brick_slab schema and state count re-derived at that gate,
+not assumed from this one). Stop with blocked(symbol) if a renderer is
+needed.
 
 In-game assertion that would prove it: place a
-minecraft:polished_tuff_stairs with non-default facing, half and shape
-(e.g. facing=east,half=top,shape=straight), convert with the carried
-reinforcer after closing any menu, and assert
-securitycraft:reinforced_polished_tuff_stairs with the copied properties
-from parsed ctl block (including the gate's waterlogged ruling in the exact
-expected state); a new SELFTEST=polished-tuff-stairs must invert one copied
-property and end EXIT:1. Phase 60 (polished tuff slab), phase 59 (chiseled
-tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff
-cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54
-(tuff wall) and the earlier pairs must stay green in the same leg.
+minecraft:tuff_brick_slab[type=top,waterlogged=true], convert with the
+carried reinforcer after closing any menu, and assert
+securitycraft:reinforced_tuff_brick_slab[type=top,waterlogged=true] from
+parsed ctl block; a new SELFTEST=tuff-brick-slab must invert the waterlogged
+copy and end EXIT:1. Phase 61 (polished tuff stairs), phase 60 (polished tuff
+slab), phase 59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube),
+phase 57 (polished tuff cube), phase 56 (command authorization), phase 55
+(tuff cube), phase 54 (tuff wall) and the earlier pairs must stay green in
+the same leg.
