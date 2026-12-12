@@ -737,6 +737,8 @@ impl Hooks for Mod {
         let polished_blackstone_brick_wall =
             r.item_key(support::REINFORCED_POLISHED_BLACKSTONE_BRICK_WALL);
         r.item_part(polished_blackstone_brick_wall, ReinforcedItem);
+        let polished_blackstone_wall = r.item_key(support::REINFORCED_POLISHED_BLACKSTONE_WALL);
+        r.item_part(polished_blackstone_wall, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
@@ -815,6 +817,11 @@ impl Hooks for Mod {
         let reinforced_polished_blackstone_brick_wall =
             r.block_key(support::REINFORCED_POLISHED_BLACKSTONE_BRICK_WALL);
         r.block_part(reinforced_polished_blackstone_brick_wall, Wall);
+        let vanilla_polished_blackstone_wall = r.block_key("minecraft:polished_blackstone_wall");
+        r.block_part(vanilla_polished_blackstone_wall, Wall);
+        let reinforced_polished_blackstone_wall =
+            r.block_key(support::REINFORCED_POLISHED_BLACKSTONE_WALL);
+        r.block_part(reinforced_polished_blackstone_wall, Wall);
     }
 
     /// `/securitycraft info|code|owner`: the harness controls this slice's e2e needs (a headless
