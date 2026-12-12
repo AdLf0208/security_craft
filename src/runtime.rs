@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 30] = [
+    const PAIRS: [(&str, &str); 31] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1010,6 +1010,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "securitycraft:reinforced_red_sandstone_wall",
             "minecraft:red_sandstone_wall",
         ),
+        (
+            "securitycraft:reinforced_sandstone_wall",
+            "minecraft:sandstone_wall",
+        ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -1067,7 +1071,7 @@ pub const FENCE_GATE_PROPERTIES: [&str; 4] = ["facing", "in_wall", "open", "powe
 /// is the canonical alphabetical serialisation order.
 pub const FENCE_PROPERTIES: [&str; 5] = ["east", "north", "south", "waterlogged", "west"];
 
-/// The six properties all twenty-two wall pairs declare. The jar's
+/// The six properties all twenty-three wall pairs declare. The jar's
 /// `reinforced_cobblestone_wall.json`, `reinforced_mossy_cobblestone_wall.json`,
 /// `reinforced_mossy_stone_brick_wall.json`, `reinforced_stone_brick_wall.json`,
 /// `reinforced_end_stone_brick_wall.json`, `reinforced_andesite_wall.json`,
@@ -1078,7 +1082,8 @@ pub const FENCE_PROPERTIES: [&str; 5] = ["east", "north", "south", "waterlogged"
 /// `reinforced_nether_brick_wall.json`, `reinforced_polished_blackstone_brick_wall.json`,
 /// `reinforced_polished_blackstone_wall.json`, `reinforced_polished_deepslate_wall.json`,
 /// `reinforced_polished_tuff_wall.json`, `reinforced_prismarine_wall.json`,
-/// `reinforced_red_nether_brick_wall.json`, `reinforced_red_sandstone_wall.json`
+/// `reinforced_red_nether_brick_wall.json`, `reinforced_red_sandstone_wall.json`,
+/// `reinforced_sandstone_wall.json`
 /// are nine-way multiparts over `up` and the four connection flags (only `low`
 /// and `tall` are named; a predicate may omit a value), but 26.3's
 /// `minecraft:cobblestone_wall`, `minecraft:mossy_cobblestone_wall`,
@@ -1091,7 +1096,8 @@ pub const FENCE_PROPERTIES: [&str; 5] = ["east", "north", "south", "waterlogged"
 /// `minecraft:nether_brick_wall`, `minecraft:polished_blackstone_brick_wall`,
 /// `minecraft:polished_blackstone_wall`, `minecraft:polished_deepslate_wall`,
 /// `minecraft:polished_tuff_wall`, `minecraft:prismarine_wall`,
-/// `minecraft:red_nether_brick_wall` and `minecraft:red_sandstone_wall` each
+/// `minecraft:red_nether_brick_wall`, `minecraft:red_sandstone_wall` and
+/// `minecraft:sandstone_wall` each
 /// declare all six (324 states): the side flags `east`/`north`/`south`/`west`
 /// are three-valued (`low`/`none`/`tall`) and `up`/`waterlogged` are booleans.
 /// Upstream's `convertTo*` copies every source property the target declares, so
@@ -1155,7 +1161,9 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
         | "minecraft:red_nether_brick_wall"
         | "securitycraft:reinforced_red_nether_brick_wall"
         | "minecraft:red_sandstone_wall"
-        | "securitycraft:reinforced_red_sandstone_wall" => &WALL_PROPERTIES,
+        | "securitycraft:reinforced_red_sandstone_wall"
+        | "minecraft:sandstone_wall"
+        | "securitycraft:reinforced_sandstone_wall" => &WALL_PROPERTIES,
         _ => &[],
     }
 }
@@ -3120,6 +3128,43 @@ mod tests {
                 "minecraft:red_sandstone_wall"
             ),
             "minecraft:red_sandstone_wall"
+        );
+    }
+
+    #[test]
+    fn a_sandstone_wall_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:sandstone_wall", true),
+            Some("securitycraft:reinforced_sandstone_wall")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_sandstone_wall", false),
+            Some("minecraft:sandstone_wall")
+        );
+    }
+
+    #[test]
+    fn converting_a_sandstone_wall_copies_all_six_properties() {
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]",
+                "securitycraft:reinforced_sandstone_wall"
+            ),
+            "securitycraft:reinforced_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+        );
+        assert_eq!(
+            converted_state(
+                "minecraft:sandstone_wall[east=none,north=tall,south=low,up=false,waterlogged=true,west=none]",
+                "securitycraft:reinforced_sandstone_wall"
+            ),
+            "securitycraft:reinforced_sandstone_wall[east=none,north=tall,south=low,up=false,waterlogged=true,west=none]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_sandstone_wall",
+                "minecraft:sandstone_wall"
+            ),
+            "minecraft:sandstone_wall"
         );
     }
 

@@ -3362,6 +3362,55 @@ fi
 
 echo "PASS-red-sandstone-wall: a placed vanilla red_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_red_sandstone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the red nether brick wall, prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
+# 52. THE SIX-PROPERTY SANDSTONE WALL PAIR: the next
+# remaining jar wall after phase 51 (the jar's wall ids walk in lang order:
+# ..., red sandstone (carried, phase 51), sandstone,
+# tuff brick, tuff). The jar's blockstate is the same nine-way
+# multipart over `up` and the four sides' low/tall values, and its four leaf
+# meshes parent to the already-carried wall template chain (texture
+# `minecraft:block/sandstone`). 26.3's
+# sandstone_wall declares the same six properties (324
+# states): east/north/south/west are three-valued (`low`/`none`/`tall`),
+# plus `up` and `waterlogged`. All six are copied. The rig mirrors phase
+# 51's solid same-height neighbours with the west side open for a clickable
+# face, reusing phase 51's cell verbatim. SELFTEST=sandstone-wall inverts `north`.
+say "phase 52: the six-property sandstone wall pair copies east, north, south, up, waterlogged and west"
+SANDSTONEWALL_X=$REDSANDSTONEWALL_X; SANDSTONEWALL_Y=$REDSANDSTONEWALL_Y; SANDSTONEWALL_Z=$REDSANDSTONEWALL_Z
+ctl command "setblock $((SANDSTONEWALL_X+1)) $SANDSTONEWALL_Y $SANDSTONEWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $SANDSTONEWALL_X $SANDSTONEWALL_Y $((SANDSTONEWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $SANDSTONEWALL_X $SANDSTONEWALL_Y $((SANDSTONEWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $SANDSTONEWALL_X $((SANDSTONEWALL_Y+1)) $SANDSTONEWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $SANDSTONEWALL_X $SANDSTONEWALL_Y $SANDSTONEWALL_Z minecraft:sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((SANDSTONEWALL_X-2)) $((SANDSTONEWALL_Y-1)) $SANDSTONEWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((SANDSTONEWALL_X-1)) $((SANDSTONEWALL_Y-2)) $((SANDSTONEWALL_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla sandstone wall before: $(block_name "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z") / $(block_state "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z")"
+[ "$(block_name "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z")" = minecraft:sandstone_wall ] \
+    || fail "the game refused the vanilla sandstone wall: $(block_state "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z")"
+ctl tp "$((SANDSTONEWALL_X-1)).5" "$((SANDSTONEWALL_Y+1))" "$((SANDSTONEWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the sandstone wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla sandstone wall: $reply"
+ctl wait 6
+converted_sandstone_id=$(block_name "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z")
+converted_sandstone_state=$(block_state "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$SANDSTONEWALL_Z")
+echo "sandstone wall after the reinforcer: $converted_sandstone_id / $converted_sandstone_state"
+if [ "$SELFTEST" = sandstone-wall ]; then
+    [ "$converted_sandstone_state" = "securitycraft:reinforced_sandstone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_sandstone_state)"
+fi
+[ "$converted_sandstone_id" = securitycraft:reinforced_sandstone_wall ] \
+    || fail "the sandstone wall did not convert to the reinforced counterpart ($converted_sandstone_id)"
+[ "$converted_sandstone_state" = "securitycraft:reinforced_sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_sandstone_state)"
+
+echo "PASS-sandstone-wall: a placed vanilla sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_sandstone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the red sandstone wall, red nether brick wall, prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
 echo "PASS-keypad-door: the passcode door saved its owner and code, a wrong code left both halves open=false, the owner's right code flipped both halves to open=true, and its scheduled tick closed them both; a vanilla iron door beside it opened on redstone with no code"
