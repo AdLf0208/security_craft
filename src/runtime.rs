@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 33] = [
+    const PAIRS: [(&str, &str); 34] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1019,6 +1019,7 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "minecraft:tuff_brick_wall",
         ),
         ("securitycraft:reinforced_tuff_wall", "minecraft:tuff_wall"),
+        ("securitycraft:reinforced_tuff", "minecraft:tuff"),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -3275,6 +3276,39 @@ mod tests {
                 "minecraft:granite_wall"
             ),
             "minecraft:granite_wall"
+        );
+    }
+
+    #[test]
+    fn a_reinforced_tuff_cube_converts_to_its_vanilla_counterpart() {
+        // Upstream's SECURITYCRAFT_TO_VANILLA map: the remover turns the
+        // propertyless reinforced tuff cube back into vanilla tuff.
+        assert_eq!(
+            converted_block("securitycraft:reinforced_tuff", false),
+            Some("minecraft:tuff")
+        );
+        assert_eq!(
+            converted_state("securitycraft:reinforced_tuff", "minecraft:tuff"),
+            "minecraft:tuff"
+        );
+    }
+
+    #[test]
+    fn a_vanilla_tuff_converts_to_its_reinforced_counterpart() {
+        // The reverse direction of the same map, used by the reinforcer. The
+        // cube declares no blockstate properties (26.3 `minecraft:tuff` has
+        // an empty schema, one state), so the conversion is the bare id.
+        assert_eq!(
+            converted_block("minecraft:tuff", true),
+            Some("securitycraft:reinforced_tuff")
+        );
+        assert_eq!(
+            converted_state("minecraft:tuff", "securitycraft:reinforced_tuff"),
+            "securitycraft:reinforced_tuff"
+        );
+        assert!(
+            converted_properties("securitycraft:reinforced_tuff").is_empty(),
+            "the tuff cube pair copies no properties"
         );
     }
 }

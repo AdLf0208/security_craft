@@ -119,6 +119,7 @@
 #   SELFTEST=sandstone-wall tools/e2e.sh # phase 52 expects north NOT to be copied: exit 1
 #   SELFTEST=tuff-brick-wall tools/e2e.sh # phase 53 expects north NOT to be copied: exit 1
 #   SELFTEST=tuff-wall tools/e2e.sh # phase 54 expects north NOT to be copied: exit 1
+#   SELFTEST=tuff-cube tools/e2e.sh # phase 55 expects the tuff cube NOT to convert: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -3511,6 +3512,50 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_tuff_state)"
 
 echo "PASS-tuff-wall: a placed vanilla tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_tuff_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the tuff brick wall, sandstone wall, red sandstone wall, red nether brick wall, prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 55. THE PROPERTYLESS TUFF CUBE PAIR: the jar's cube blockstate is a single
+# variant (no wall properties), its mesh parents to the already-carried
+# `reinforced_cube_all` (texture `minecraft:block/tuff`), and 26.3's
+# `minecraft:tuff` declares an empty schema (one state), so there is nothing
+# to copy — conversion is the bare id, as for the stone/iron-block/oak-planks
+# cubes of phase 24, via the tool's `ItemPart::use_on` (no block-scoped part).
+# The rig reuses phase 54's cell verbatim. SELFTEST=tuff-cube inverts the
+# converted id (expects the cube NOT to convert).
+say "phase 55: the propertyless tuff cube pair converts minecraft:tuff to securitycraft:reinforced_tuff"
+TUFFCUBE_X=$TUFFWALL_X; TUFFCUBE_Y=$TUFFWALL_Y; TUFFCUBE_Z=$TUFFWALL_Z
+ctl command "setblock $TUFFCUBE_X $TUFFCUBE_Y $TUFFCUBE_Z minecraft:tuff" >/dev/null
+ctl command "setblock $((TUFFCUBE_X-2)) $((TUFFCUBE_Y-1)) $TUFFCUBE_Z minecraft:stone" >/dev/null
+ctl command "setblock $((TUFFCUBE_X-1)) $((TUFFCUBE_Y-2)) $((TUFFCUBE_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla tuff cube before: $(block_name "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z") / $(block_state "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z")"
+[ "$(block_name "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z")" = minecraft:tuff ] \
+    || fail "the game refused the vanilla tuff cube: $(block_state "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z")"
+ctl tp "$((TUFFCUBE_X-1)).5" "$((TUFFCUBE_Y+1))" "$((TUFFCUBE_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the tuff cube conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z" 2>&1 || true)
+echo "reinforcer on the vanilla tuff cube: $reply"
+ctl wait 6
+converted_tuff_cube_id=$(block_name "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z")
+converted_tuff_cube_state=$(block_state "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z")
+echo "tuff cube after the reinforcer: $converted_tuff_cube_id / $converted_tuff_cube_state"
+if [ "$SELFTEST" = tuff-cube ]; then
+    [ "$converted_tuff_cube_id" = minecraft:tuff ] \
+        || fail "SELFTEST: expected the tuff cube NOT to convert ($converted_tuff_cube_id)"
+fi
+[ "$converted_tuff_cube_id" = securitycraft:reinforced_tuff ] \
+    || fail "the tuff cube did not convert to the reinforced counterpart ($converted_tuff_cube_id)"
+[ "$converted_tuff_cube_state" = "securitycraft:reinforced_tuff" ] \
+    || fail "the converted tuff cube state is not the bare reinforced id ($converted_tuff_cube_state)"
+
+echo "PASS-tuff-cube: a placed vanilla minecraft:tuff converted to securitycraft:reinforced_tuff with no properties to copy (read from parsed ctl block); the tuff wall, tuff brick wall, sandstone wall, red sandstone wall, red nether brick wall, prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
