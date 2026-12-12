@@ -743,6 +743,8 @@ impl Hooks for Mod {
         r.item_part(polished_deepslate_wall, ReinforcedItem);
         let polished_tuff_wall = r.item_key(support::REINFORCED_POLISHED_TUFF_WALL);
         r.item_part(polished_tuff_wall, ReinforcedItem);
+        let prismarine_wall = r.item_key(support::REINFORCED_PRISMARINE_WALL);
+        r.item_part(prismarine_wall, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
@@ -835,6 +837,10 @@ impl Hooks for Mod {
         r.block_part(vanilla_polished_tuff_wall, Wall);
         let reinforced_polished_tuff_wall = r.block_key(support::REINFORCED_POLISHED_TUFF_WALL);
         r.block_part(reinforced_polished_tuff_wall, Wall);
+        let vanilla_prismarine_wall = r.block_key("minecraft:prismarine_wall");
+        r.block_part(vanilla_prismarine_wall, Wall);
+        let reinforced_prismarine_wall = r.block_key(support::REINFORCED_PRISMARINE_WALL);
+        r.block_part(reinforced_prismarine_wall, Wall);
     }
 
     /// `/securitycraft info|code|owner`: the harness controls this slice's e2e needs (a headless

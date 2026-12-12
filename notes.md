@@ -7876,3 +7876,210 @@ reinforcer after closing any menu, and assert the reinforced id and all six valu
 `ctl block`; a new `SELFTEST=prismarine-wall` must invert `north` and end `EXIT:1`. The
 polished tuff wall phase 48 and the earlier pairs must stay green in the same leg.
 
+## Slice 41 — the six-property prismarine wall pair — 0.2.40
+
+**Slice.** The verbatim `## Next slice` of slice 40: the **prismarine wall pair**
+(`reinforced_prismarine_wall` → `minecraft:prismarine_wall`), the next remaining
+jar wall in the jar's lang/alphabetical wall order, in the same conversion shape as phases 30–48,
+gate-green at pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins `e59da909…` unchanged).
+Class **content**, tier **deep**; the delivered shape is unchanged (one more conversion pair,
+static jar meshes, one pure property-copy rule, one block-scoped tool-gated `use_item_on`) — no new
+block entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The wall's own id — blockstate/model/loot
+filenames, the loot entry's `name` and `random_sequence`, the shaped recipe's result id (from
+`securitycraft:reinforced_prismarine`) and the lang line "Reinforced Prismarine
+Wall" — is **`securitycraft:reinforced_prismarine_wall`**, distinct from the jar's separate
+cube `reinforced_prismarine` (singular, "Reinforced Prismarine", the recipe
+ingredient). That is the id this slice carries and
+converts to/from `minecraft:prismarine_wall`. Cube-vs-wall disambiguation is in the
+inventory log (cube blockstate/model/loot present with the singular id).
+
+**Gate first — no renderer gap.**
+[`prismarine-wall-inventory.log`](../../_shared/evidence/securitycraft/prismarine-wall-inventory.log):
+the jar's nine-way multipart blockstate, four leaf meshes, item model and loot table inventoried
+byte-for-byte (7 files, sha256s recorded: blockstate `daa39336…`, post `f4f0aca4…`, side
+`a60cd5e4…`, side_tall `9b221699…`, inventory/item `a9c6632d…`, loot `bb6ec575…`); **zero
+`builtin/entity`** (0 hits in 7 files); every leaf parents to the **already-carried**
+`template_reinforced_wall_*` chain / `reinforced_wall_inventory`
+(`minecraft:block/prismarine` texture, no new texture/template); the prepared 26.3
+`model-states.json` declares exactly `east`/`north`/`south`/`up`/`waterlogged`/`west` for
+`minecraft:prismarine_wall`, **324 states**, sides `low`/`none`/`tall`. No renderer, no
+missing parent → proceeded (no `blocked(<symbol>)`). The same inventory walks the jar's 25 walls:
+19 carried before this slice, 6 remaining, in the jar's lang/alphabetical wall order (… polished
+tuff (carried, phase 48), prismarine, red nether brick, …); next after prismarine
+in lang order is `reinforced_red_nether_brick_wall`.
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while
+`converted_block`'s table still held twenty-seven pairs and `converted_properties` had no prismarine
+arm. Forwarded `cargo test --offline`
+([`prismarine-wall-red.log`](../../_shared/evidence/securitycraft/prismarine-wall-red.log)):
+**121 passed / 2 failed**, EXIT 101 — pair map `None` vs
+`Some("securitycraft:reinforced_prismarine_wall")`; six-property copy left the bare id.
+
+```
+---- runtime::tests::a_prismarine_wall_pair_converts_both_ways stdout ----
+thread 'runtime::tests::a_prismarine_wall_pair_converts_both_ways' panicked at src/runtime.rs:2987:9:
+assertion `left == right` failed
+  left: None
+ right: Some("securitycraft:reinforced_prismarine_wall")
+
+---- runtime::tests::converting_a_prismarine_wall_copies_all_six_properties stdout ----
+thread 'runtime::tests::converting_a_prismarine_wall_copies_all_six_properties' panicked at src/runtime.rs:3002:9:
+assertion `left == right` failed
+  left: "securitycraft:reinforced_prismarine_wall"
+ right: "securitycraft:reinforced_prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=low]"
+```
+
+`PAIRS` gained the twenty-eighth pair (and grew to 28 entries, the size discipline recorded after
+granite's E0308), both prismarine wall ids were added to the `WALL_PROPERTIES` arm, and
+the item and both wall ids were bound in `Hooks::register`.
+**123 tests pass.**
+
+### What the slice adds
+
+- **Pure rules** (`runtime::converted_block`, `converted_properties`): the twenty-eighth conversion
+  pair in both directions and the twentieth wall set copying all six properties in canonical
+  order.
+- **Carried content**: the jar's nine-way multipart blockstate, four leaf meshes, item model and
+  single-item loot table byte-for-byte; a 26.3 item definition, block declaration
+  (`minecraft:prismarine_wall` template, hardness 2.0), lang line, creative-tab and
+  pickaxe-tag entries. No new texture (the meshes use `minecraft:block/prismarine`).
+- **Glue**: the new block item bound to `ReinforcedItem` (its placer becomes the owner), and a
+  `Wall` `use_item_on` part attached to both prismarine wall ids — the same tool-gated,
+  block-scoped conversion proven for the cobblestone, mossy cobblestone, mossy stone-brick,
+  stone-brick, end stone-brick, andesite, blackstone, brick, cobbled deepslate, deepslate brick,
+  deepslate tile, diorite, granite, mud brick, nether brick, polished blackstone brick,
+  polished blackstone, polished deepslate and polished tuff walls.
+- **Harness**: `tools/e2e.sh` phase 49 — place
+  `minecraft:prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+  with the same solid-neighbour rig (west open for a clickable face; reusing phase 48's cell and
+  its diagonal-stone floor lines, see below), close any menu, convert with the carried reinforcer,
+  assert the reinforced id and all six values from parsed `ctl block`;
+  `SELFTEST=prismarine-wall` inverts `north` and ends `EXIT:1` (below).
+- **Version**: bumped to **0.2.40** (`horizon-mod.toml` + `Cargo.toml`).
+
+### Verification (pin `11cd443`, 0.2.40)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left **unset** for test/lint/build (forwarded to the remote runner) and set **only**
+for the scoped local `check`/`fits` lease
+(`HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from the port dir, fits `--build
+11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`), the launcher step (`launcher-game.sh build`) and the
+`--offscreen` e2e legs the port's ladder already requires. Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | 7 jar files, 0 `builtin/entity`, parents resolve to the carried chain, 324 states (`prismarine-wall-inventory.log`) |
+| Red | **121 passed / 2 failed**, pair map + six-property copy (above) |
+| `cargo test --offline` | **123 passed**, 0 failed (`prismarine-wall-test.log`, copied to `sdk-test.log`) |
+| `cargo fmt --check` + `cargo clippy --all-targets --offline -- -D warnings` | exit 0, **0 warnings** (`prismarine-wall-lint.log`, copied to `sdk-clippy.log`) |
+| `cargo horizon-mod build` ×2 (`rm -f Cargo.lock` before the first) + sha compare | byte-identical (`prismarine-wall-build{1,2}.log`) |
+| `cargo horizon-mod check` + `fits --build 11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (local lease, `HORIZON_SDK_BASE=…/sdk/11cd443/channel`, from `ports/securitycraft`) | `0.2.40 (native-mod, format native-1/11cd443…/e59da909…, for 26.3)`, `11cd443 made for`, EXIT 0 (`prismarine-wall-check-fits-local.log`) |
+| `verify-sdk-package.py securitycraft` | **1/1**, `package matches the tree`, EXIT 0 (`prismarine-wall-verify-sdk-package.log`) |
+| `check-recipe-types.py securitycraft` | `securitycraft: ok`, EXIT 0 (`prismarine-wall-check-recipe-types.log`) |
+| Launcher build | `Compiling securitycraft (1 of 1)`, `native-11cd443-64a72b7054a0 built`, EXIT 0 (`prismarine-wall-launcher-build.log`) |
+| In-game PASS (phases 1–49) | **PASS + `EXIT:0`** (`securitycraft-e2e/e2e-11cd443-prismarine-wall-default.log`, copy in `repin-11cd443/`) |
+| `SELFTEST=prismarine-wall` | **FAIL + `EXIT:1`** at phase 49 (`securitycraft-e2e/e2e-11cd443-selftest-prismarine-wall.log`, copy in `repin-11cd443/`) |
+
+Phase 49 quoted from the default leg:
+
+```
+vanilla prismarine wall before: minecraft:prismarine_wall / minecraft:prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+prismarine wall after the reinforcer: securitycraft:reinforced_prismarine_wall / securitycraft:reinforced_prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]
+PASS-prismarine-wall: a placed vanilla prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_prismarine_wall with all six properties copied (read from parsed ctl block); …
+EXIT:0
+```
+
+All six values (`east=low`, `north=low`, `south=low`, `up=true`, `waterlogged=false`,
+`west=none`) are read from the parsed `ctl block` state, and phase 30 (cobblestone wall), phase
+31 (mossy cobblestone wall), phase 32 (mossy stone-brick wall), phase 33 (stone-brick wall),
+phase 34 (end stone-brick wall), phase 35 (andesite wall), phase 36 (blackstone wall), phase 37
+(brick wall), phase 38 (cobbled deepslate wall), phase 39 (deepslate brick wall), phase 40
+(deepslate tile wall), phase 41 (diorite wall), phase 42 (granite wall), phase 43 (mud brick
+wall), phase 44 (nether brick wall), phase 45 (polished blackstone brick wall), phase 46
+(polished blackstone wall), phase 47 (polished deepslate wall), phase 48 (polished tuff wall) and every earlier phase stay green
+in the same leg.
+`SELFTEST=prismarine-wall` inverts `north` and fails exactly there: "expected north NOT
+to be copied", `EXIT:1`. No new screenshot leg for this pair: the claim is parsed `ctl block`
+state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot assertion is
+unchanged and green in the same PASS leg.
+
+**Recorded flakes/tidies (not gameplay results).** The first default-leg attempt stopped at
+phase 26 ("the log did not convert", the reinforcer reply reporting the block out of reach —
+`prismarine-wall-e2e-default-slot.log` was overwritten by the retry, so the attempt survives
+only in this note); no source or package byte changed before the identical retry, which passed
+phases 1–49. The duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical, 83,144 B, sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48`, to
+`slot-default-capture-14.log`) was again present; it was renamed to
+`slot-default-capture-17.log`, following slices 23–40. The canonical PASS/FAIL verdict logs are
+untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| `securitycraft:reinforced_prismarine_wall` block/item → `minecraft:prismarine_wall` conversion | **tested** — phase 49 (in-game at `11cd443`), inverted by `SELFTEST=prismarine-wall` |
+| `east`/`north`/`south`/`up`/`waterlogged`/`west` copied by `convertTo*` | **tested** — phase 49: all six read from parsed `ctl block` |
+| reverse conversion (reinforced → vanilla prismarine wall) | **unit test** `a_prismarine_wall_pair_converts_both_ways` |
+| carried jar meshes / parent chain / 26.3 324-state schema | **tested** — `prismarine-wall-inventory.log` |
+| cobblestone wall phase 30, mossy cobblestone wall phase 31, mossy stone-brick wall phase 32, stone-brick wall phase 33, end stone-brick wall phase 34, andesite wall phase 35, blackstone wall phase 36, brick wall phase 37, cobbled deepslate wall phase 38, deepslate brick wall phase 39, deepslate tile wall phase 40, diorite wall phase 41, granite wall phase 42, mud brick wall phase 43, nether brick wall phase 44, polished blackstone brick wall phase 45, polished blackstone wall phase 46, polished deepslate wall phase 47, polished tuff wall phase 48 and earlier pairs | **tested** — green again in the same leg at `11cd443` |
+
+**Package.** `securitycraft.hmod`, **0.2.40**, **221,471 B**, SHA-256
+`1652896fa6024565d0dbea52b8fa06b67620473d644db64bcae91b4257fdabee`, **397 entries**, no packed
+`Cargo.lock`. Supersedes 0.2.39 (`63e32175…464a6`, 218,352 B, 388 entries): the bytes differ by the
+version string and this pair's nine new content entries plus its conversion rule/glue.
+
+### Deviations recorded by this slice
+
+1. **The jar's prismarine wall recipes are not carried**, exactly as for the other walls:
+   they need `securitycraft:reinforced_prismarine`, the separate cube block (not yet
+   carried); the reinforcer supplies the converted block instead.
+2. **The state rides the position-keyed stash**, as in 0.2.15–0.2.39: simple reinforced blocks
+   have no block entity, so upstream's save→set→load-back is approximated by a stash that is not
+   saved.
+3. **The west side is `none` in the rig** (a fully enclosed wall has no clickable face), the same
+   harness choice recorded for the earlier walls.
+4. **Harness floor under the wall teleport spots** (phases 30–49): one diagonal stone two blocks
+   below the tp point, stopping the fall at wall-face eye height (slice 37's fix, reused verbatim
+   in phase 49); no gameplay assertion changed.
+
+### Changelog (0.2.40)
+
+> The prismarine wall pair is carried and proven in game at pin `11cd443`: the jar's
+> nine-way multipart blockstate, four leaf meshes, item model and loot table (zero
+> `builtin/entity`, parents into the carried wall template chain), a twenty-eighth conversion pair
+> copying all six wall properties in canonical order, and the tool-gated block-scoped tool part
+> bound to both ids. Phase 49 converts a placed
+> `minecraft:prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+> to `securitycraft:reinforced_prismarine_wall` with all six values read from parsed
+> `ctl block`, inverted by `SELFTEST=prismarine-wall`; phases 30–48 and all earlier
+> phases stay green in the same leg. Version 0.2.40.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+**Family:** the **red nether brick wall pair** (`reinforced_red_nether_brick_wall` →
+`minecraft:red_nether_brick_wall`), the next remaining jar wall in the jar's lang/alphabetical wall
+order (…, prismarine (carried, phase 49), **red nether brick**, red sandstone, …) and the same
+gap line *"the whole reinforced-block family"* (5 jar walls remain after this slice; verified
+from the jar during this slice's inventory walk: lang-order remaining walls are
+reinforced_red_nether_brick_wall, reinforced_red_sandstone_wall,
+reinforced_sandstone_wall, reinforced_tuff_brick_wall,
+reinforced_tuff_wall). Tier **deep**, same conversion shape; no renderer, block entity or hook
+kind expected. Gate first: inventory the jar's red nether brick wall meshes (leaf parents into the
+carried `template_reinforced_wall_*` chain), confirm zero `builtin/entity` and the 26.3
+six-property schema (324 states), stopping with `blocked(<symbol>)` if a renderer is needed.
+
+**In-game assertion that would prove it:** place
+`minecraft:red_nether_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]`
+with the same solid-neighbour rig (west open for a clickable face; reuse phase 49's cell, do not
+recompute `+24` from the player's vantage — the slice-25 flake), convert with the carried
+reinforcer after closing any menu, and assert the reinforced id and all six values from parsed
+`ctl block`; a new `SELFTEST=red-nether-brick-wall` must invert `north` and end `EXIT:1`. The
+prismarine wall phase 49 and the earlier pairs must stay green in the same leg.
+

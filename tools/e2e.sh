@@ -113,6 +113,7 @@
 #   SELFTEST=polished-blackstone-wall tools/e2e.sh # phase 46 expects north NOT to be copied: exit 1
 #   SELFTEST=polished-deepslate-wall tools/e2e.sh # phase 47 expects north NOT to be copied: exit 1
 #   SELFTEST=polished-tuff-wall tools/e2e.sh # phase 48 expects north NOT to be copied: exit 1
+#   SELFTEST=prismarine-wall tools/e2e.sh # phase 49 expects north NOT to be copied: exit 1
 #   CONTROL=1 tools/e2e.sh     # no package at all: the ids must be unknown
 #   GAME=<an unmodified game> tools/e2e.sh   # the differential: the first phase fails
 #
@@ -3203,6 +3204,59 @@ fi
     || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_polished_tuff_state)"
 
 echo "PASS-polished-tuff-wall: a placed vanilla polished_tuff_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_polished_tuff_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
+# 49. THE SIX-PROPERTY PRISMARINE WALL PAIR: the next
+# remaining jar wall after phase 48 (the jar's wall ids walk in lang order:
+# ..., polished tuff (carried, phase 48), prismarine,
+# red nether brick, ...). The jar's blockstate is the same nine-way
+# multipart over `up` and the four sides' low/tall values, and its four leaf
+# meshes parent to the already-carried wall template chain (texture
+# `minecraft:block/prismarine`). 26.3's
+# prismarine_wall declares the same six properties (324
+# states): east/north/south/west are three-valued (`low`/`none`/`tall`),
+# plus `up` and `waterlogged`. All six are copied. The rig mirrors phase
+# 48's solid same-height neighbours with the west side open for a clickable
+# face. SELFTEST=prismarine-wall inverts `north`.
+say "phase 49: the six-property prismarine wall pair copies east, north, south, up, waterlogged and west"
+# Reuse phase 48's proven cell (see the phase-33 flake note): recomputing
+# from the player's vantage drifted out of reach in slice 25. The same
+# solid-neighbour rig is re-set below, so reusing the cell changes only the
+# coordinates/block id.
+PRISMARINEWALL_X=$PTUFFWALL_X; PRISMARINEWALL_Y=$PTUFFWALL_Y; PRISMARINEWALL_Z=$PTUFFWALL_Z
+ctl command "setblock $((PRISMARINEWALL_X+1)) $PRISMARINEWALL_Y $PRISMARINEWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $PRISMARINEWALL_X $PRISMARINEWALL_Y $((PRISMARINEWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $PRISMARINEWALL_X $PRISMARINEWALL_Y $((PRISMARINEWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $PRISMARINEWALL_X $((PRISMARINEWALL_Y+1)) $PRISMARINEWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $PRISMARINEWALL_X $PRISMARINEWALL_Y $PRISMARINEWALL_Z minecraft:prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((PRISMARINEWALL_X-2)) $((PRISMARINEWALL_Y-1)) $PRISMARINEWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((PRISMARINEWALL_X-1)) $((PRISMARINEWALL_Y-2)) $((PRISMARINEWALL_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla prismarine wall before: $(block_name "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z") / $(block_state "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z")"
+[ "$(block_name "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z")" = minecraft:prismarine_wall ] \
+    || fail "the game refused the vanilla prismarine wall: $(block_state "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z")"
+ctl tp "$((PRISMARINEWALL_X-1)).5" "$((PRISMARINEWALL_Y+1))" "$((PRISMARINEWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the prismarine wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla prismarine wall: $reply"
+ctl wait 6
+converted_prismarine_id=$(block_name "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z")
+converted_prismarine_state=$(block_state "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y" "$PRISMARINEWALL_Z")
+echo "prismarine wall after the reinforcer: $converted_prismarine_id / $converted_prismarine_state"
+if [ "$SELFTEST" = prismarine-wall ]; then
+    [ "$converted_prismarine_state" = "securitycraft:reinforced_prismarine_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_prismarine_state)"
+fi
+[ "$converted_prismarine_id" = securitycraft:reinforced_prismarine_wall ] \
+    || fail "the prismarine wall did not convert to the reinforced counterpart ($converted_prismarine_id)"
+[ "$converted_prismarine_state" = "securitycraft:reinforced_prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_prismarine_state)"
+
+echo "PASS-prismarine-wall: a placed vanilla prismarine_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_prismarine_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
