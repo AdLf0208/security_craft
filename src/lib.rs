@@ -751,6 +751,8 @@ impl Hooks for Mod {
         r.item_part(red_sandstone_wall, ReinforcedItem);
         let sandstone_wall = r.item_key(support::REINFORCED_SANDSTONE_WALL);
         r.item_part(sandstone_wall, ReinforcedItem);
+        let tuff_brick_wall = r.item_key(support::REINFORCED_TUFF_BRICK_WALL);
+        r.item_part(tuff_brick_wall, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
@@ -860,6 +862,10 @@ impl Hooks for Mod {
         r.block_part(vanilla_sandstone_wall, Wall);
         let reinforced_sandstone_wall = r.block_key(support::REINFORCED_SANDSTONE_WALL);
         r.block_part(reinforced_sandstone_wall, Wall);
+        let vanilla_tuff_brick_wall = r.block_key("minecraft:tuff_brick_wall");
+        r.block_part(vanilla_tuff_brick_wall, Wall);
+        let reinforced_tuff_brick_wall = r.block_key(support::REINFORCED_TUFF_BRICK_WALL);
+        r.block_part(reinforced_tuff_brick_wall, Wall);
     }
 
     /// `/securitycraft info|code|owner`: the harness controls this slice's e2e needs (a headless

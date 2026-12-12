@@ -3411,6 +3411,55 @@ fi
 
 echo "PASS-sandstone-wall: a placed vanilla sandstone_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_sandstone_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the red sandstone wall, red nether brick wall, prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
 
+# 53. THE SIX-PROPERTY TUFF BRICK WALL PAIR: the next
+# remaining jar wall after phase 52 (the jar's wall ids walk in lang order:
+# ..., sandstone (carried, phase 52), tuff brick,
+# tuff). The jar's blockstate is the same nine-way
+# multipart over `up` and the four sides' low/tall values, and its four leaf
+# meshes parent to the already-carried wall template chain (texture
+# `minecraft:block/tuff_bricks`). 26.3's
+# tuff_brick_wall declares the same six properties (324
+# states): east/north/south/west are three-valued (`low`/`none`/`tall`),
+# plus `up` and `waterlogged`. All six are copied. The rig mirrors phase
+# 52's solid same-height neighbours with the west side open for a clickable
+# face, reusing phase 52's cell verbatim. SELFTEST=tuff-brick-wall inverts `north`.
+say "phase 53: the six-property tuff brick wall pair copies east, north, south, up, waterlogged and west"
+TUFFBRICKWALL_X=$SANDSTONEWALL_X; TUFFBRICKWALL_Y=$SANDSTONEWALL_Y; TUFFBRICKWALL_Z=$SANDSTONEWALL_Z
+ctl command "setblock $((TUFFBRICKWALL_X+1)) $TUFFBRICKWALL_Y $TUFFBRICKWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $TUFFBRICKWALL_X $TUFFBRICKWALL_Y $((TUFFBRICKWALL_Z+1)) minecraft:stone" >/dev/null
+ctl command "setblock $TUFFBRICKWALL_X $TUFFBRICKWALL_Y $((TUFFBRICKWALL_Z-1)) minecraft:stone" >/dev/null
+ctl command "setblock $TUFFBRICKWALL_X $((TUFFBRICKWALL_Y+1)) $TUFFBRICKWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $TUFFBRICKWALL_X $TUFFBRICKWALL_Y $TUFFBRICKWALL_Z minecraft:tuff_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" >/dev/null
+ctl command "setblock $((TUFFBRICKWALL_X-2)) $((TUFFBRICKWALL_Y-1)) $TUFFBRICKWALL_Z minecraft:stone" >/dev/null
+ctl command "setblock $((TUFFBRICKWALL_X-1)) $((TUFFBRICKWALL_Y-2)) $((TUFFBRICKWALL_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla tuff brick wall before: $(block_name "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z") / $(block_state "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z")"
+[ "$(block_name "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z")" = minecraft:tuff_brick_wall ] \
+    || fail "the game refused the vanilla tuff brick wall: $(block_state "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z")"
+ctl tp "$((TUFFBRICKWALL_X-1)).5" "$((TUFFBRICKWALL_Y+1))" "$((TUFFBRICKWALL_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the tuff brick wall conversion: $(ctl screen | jq -r '.screen // "?"')"
+reply=$(ctl interact "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z" 2>&1 || true)
+echo "reinforcer on the vanilla tuff brick wall: $reply"
+ctl wait 6
+converted_tuff_brick_id=$(block_name "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z")
+converted_tuff_brick_state=$(block_state "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "$TUFFBRICKWALL_Z")
+echo "tuff brick wall after the reinforcer: $converted_tuff_brick_id / $converted_tuff_brick_state"
+if [ "$SELFTEST" = tuff-brick-wall ]; then
+    [ "$converted_tuff_brick_state" = "securitycraft:reinforced_tuff_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
+        || fail "SELFTEST: expected north NOT to be copied ($converted_tuff_brick_state)"
+fi
+[ "$converted_tuff_brick_id" = securitycraft:reinforced_tuff_brick_wall ] \
+    || fail "the tuff brick wall did not convert to the reinforced counterpart ($converted_tuff_brick_id)"
+[ "$converted_tuff_brick_state" = "securitycraft:reinforced_tuff_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
+    || fail "the copied state lost one of east/north/south/up/waterlogged/west ($converted_tuff_brick_state)"
+
+echo "PASS-tuff-brick-wall: a placed vanilla tuff_brick_wall[east=low,north=low,south=low,up=true,waterlogged=false,west=none] converted to securitycraft:reinforced_tuff_brick_wall with all six properties copied (read from parsed ctl block); the west side is none because a fully enclosed wall has no clickable face, and the sandstone wall, red sandstone wall, red nether brick wall, prismarine wall, polished tuff wall, polished deepslate wall, polished blackstone wall, polished blackstone brick wall, nether brick wall, mud brick wall, granite wall, diorite wall, deepslate tile wall, deepslate brick wall, cobbled deepslate wall, brick wall, blackstone wall, andesite wall, end stone-brick wall, stone-brick wall, mossy stone-brick wall, mossy cobblestone wall, cobblestone wall, fence, gate, slab, log, stair and cube pairs from the earlier phases stayed green"
+
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
 echo "PASS-keypad-door: the passcode door saved its owner and code, a wrong code left both halves open=false, the owner's right code flipped both halves to open=true, and its scheduled tick closed them both; a vanilla iron door beside it opened on redstone with no code"
