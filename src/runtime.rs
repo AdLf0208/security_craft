@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 41] = [
+    const PAIRS: [(&str, &str); 42] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1047,6 +1047,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
         (
             "securitycraft:reinforced_tuff_brick_stairs",
             "minecraft:tuff_brick_stairs",
+        ),
+        (
+            "securitycraft:reinforced_tuff_bricks",
+            "minecraft:tuff_bricks",
         ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
@@ -3640,6 +3644,40 @@ mod tests {
         assert_eq!(
             converted_properties("securitycraft:reinforced_tuff_brick_stairs"),
             &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_reinforced_tuff_bricks_cube_converts_to_its_vanilla_counterpart() {
+        assert_eq!(
+            converted_block("securitycraft:reinforced_tuff_bricks", false),
+            Some("minecraft:tuff_bricks")
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_tuff_bricks",
+                "minecraft:tuff_bricks"
+            ),
+            "minecraft:tuff_bricks"
+        );
+    }
+
+    #[test]
+    fn a_vanilla_tuff_bricks_converts_to_its_reinforced_counterpart() {
+        assert_eq!(
+            converted_block("minecraft:tuff_bricks", true),
+            Some("securitycraft:reinforced_tuff_bricks")
+        );
+        assert_eq!(
+            converted_state(
+                "minecraft:tuff_bricks",
+                "securitycraft:reinforced_tuff_bricks"
+            ),
+            "securitycraft:reinforced_tuff_bricks"
+        );
+        assert!(
+            converted_properties("securitycraft:reinforced_tuff_bricks").is_empty(),
+            "the tuff bricks cube pair copies no properties"
         );
     }
 }
