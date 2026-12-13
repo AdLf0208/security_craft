@@ -75,6 +75,7 @@
     "securitycraft:reinforced_cut_copper_stairs",
     "securitycraft:reinforced_dark_oak_stairs",
     "securitycraft:reinforced_dark_prismarine_stairs",
-    "securitycraft:reinforced_deepslate_brick_stairs"
+    "securitycraft:reinforced_deepslate_brick_stairs",
+    "securitycraft:reinforced_deepslate_tile_stairs"
   ]
 }

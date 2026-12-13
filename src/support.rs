@@ -2289,6 +2289,8 @@ pub(crate) const REINFORCED_DARK_PRISMARINE_STAIRS: &str =
     "securitycraft:reinforced_dark_prismarine_stairs";
 pub(crate) const REINFORCED_DEEPSLATE_BRICK_STAIRS: &str =
     "securitycraft:reinforced_deepslate_brick_stairs";
+pub(crate) const REINFORCED_DEEPSLATE_TILE_STAIRS: &str =
+    "securitycraft:reinforced_deepslate_tile_stairs";
 
 /// A fixed salt for the harness-only code readout: the state lives in process
 /// memory, never in a saved compound, so no plaintext code reaches disk.
