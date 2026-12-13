@@ -11406,34 +11406,251 @@ rule and glue.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
 
+## Slice 58 — the acacia stairs pair copying facing, half, shape and waterlogged — 0.2.58
+
+**Slice.** The verbatim Next slice of slice 57: the acacia stairs pair
+(`reinforced_acacia_stairs` -> `minecraft:acacia_stairs`), the next
+reinforced-block family member after the tuff stairs, gate-green at pin
+`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (mixins `e59da909` unchanged).
+Class content, tier deep; the delivered shape is unchanged (one more conversion
+pair in the existing single pair table, static jar meshes, the tool-gated item
+conversion the earlier pairs use, and the stairs property set) — no new block
+entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The stairs' own id —
+blockstate, straight/inner/outer model, item model and loot filenames, the loot
+entry name and random_sequence, the lang line "Reinforced Acacia Stairs"
+and the crafting recipe producing it from reinforced acacia planks — is
+`securitycraft:reinforced_acacia_stairs`. Its blockstate has forty
+variants keyed on facing, half and shape (straight to the stairs mesh, inner
+shapes to the inner mesh, outer shapes to the outer mesh). That is the id this
+slice carries and converts to and from `minecraft:acacia_stairs`.
+
+**Gate first — no renderer gap, and the waterlogged ruling settled.**
+[`acaciastairs-inventory.log`](../../_shared/evidence/securitycraft/acaciastairs-inventory.log):
+the jar's blockstate, three meshes, item model and loot table inventoried
+byte-for-byte (sha256s recorded: blockstate `0796e345`, straight model
+`5e8b5810`, inner model `dd0fb3b8`, outer model `34b2afcb`, item model
+`8747748a`, loot `812fa0c5`, jar sha256 `75ac9e73`); zero builtin/entity (0 hits in 10 files scanned,
+including the parents); the leaf parents into the already-carried reinforced
+stair parents (`reinforced_stairs`, `reinforced_inner_stairs` and
+`reinforced_outer_stairs`, all byte-identical to the jar, sha256 `b4afc200`,
+`9bc1da66` and `a35175a7`, ending at vanilla `block/block`); the prepared 26.3
+`model-states.json` (re-derived at this gate, not assumed from the tuff
+stairs) declares `minecraft:acacia_stairs` with schema facing
+(east/north/south/west) by half (bottom/top) by shape
+(inner_left/inner_right/outer_left/outer_right/straight) by waterlogged
+(false/true), 80 states.
+
+The ruling is already settled (slice 52): the jar blockstate's forty variants
+omit waterlogged because the meshes do not vary by it, and the artefact class
+`ReinforcedStairsBlock` declares its own `WATERLOGGED` alongside FACING, HALF
+and SHAPE, implements `SimpleWaterloggedBlock`, and its constructor registers
+the default state facing=north, half=bottom, shape=straight,
+waterlogged=false (re-derived at this gate: the class names WATERLOGGED,
+FACING, HALF, SHAPE and SimpleWaterloggedBlock). Upstream `convertTo*` copies
+every source property the target declares, and the target declares
+waterlogged — so facing, half, shape and waterlogged are all copied, exactly
+as the oak, polished tuff, tuff brick and tuff stairs pairs do. No renderer, no missing parent
+-> proceeded (no blocked symbol, and not blocked on the ruling). The same
+inventory counts the jar's 521 reinforced blockstates: 44 carried before this
+slice, 477 remaining before, **476 remaining after** (45 carried).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to
+`src/runtime.rs` while the pair table still held forty-four pairs and the stairs
+set covered only the oak, polished tuff, tuff brick and tuff stairs. Forwarded `cargo test
+--offline` `BUILD_LOCAL` unset
+([`acaciastairs-red.log`](../../_shared/evidence/securitycraft/acaciastairs-red.log)):
+156 passed / 2 failed, EXIT 101 — pair map None vs the acacia stairs, and
+converted state bare id vs the expected four-property copy.
+
+The pair table gained the forty-fifth pair (grew to 45 entries) — the same
+single table the walls, cubes, oak stairs, oak slab and polished tuff pairs
+ride; `converted_properties` selects the existing stairs set for both acacia
+stairs ids; the item was bound in `Hooks::register` to the reinforced
+item part only (the tuff stairs precedent: conversion runs on the
+tool use, no block-scoped part). 158 tests pass.
+
+**Authorization note (why phase 67 is unaffected by 0.2.47).** The harness
+calls the reinforcer in phase 67 as the owner (op) player through gameplay
+interact with the carried reinforcer item selected — the same path phases
+24, 25, 27, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65 and 66 use — not through the op-gated reinforcer
+harness commands. Phase 56's level-0 guest refusal therefore cannot block
+the conversion, and it stays green in the same leg (owner op path answers
+after the guest leaves).
+
+### What the slice adds
+
+- Pure rules (`runtime::converted_block`, `converted_properties`,
+  `converted_state`): the forty-fifth conversion pair in both directions,
+  copying facing, half, shape and waterlogged for the stairs.
+- Carried content: the jar's forty-variant blockstate, straight, inner and
+  outer meshes and item model byte-for-byte, a 26.3 item definition, block
+  declaration (acacia stairs template, hardness 2.0), single-item loot
+  table (see deviation 1), lang line, creative-tab and pickaxe-tag entries.
+  No new texture and no new parent: the meshes use the vanilla acacia planks
+  texture through the carried reinforced stair parents.
+- Glue: the new block item bound to the reinforced item part — nothing else;
+  the tool parts already bound convert it.
+- Harness: `tools/e2e.sh` phase 67 — place
+  `minecraft:acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+  in phase 55's cell, close any menu, convert with the carried reinforcer
+  (gameplay interact by the owner), assert the reinforced id with all four
+  properties copied from parsed ctl block; `SELFTEST=acacia-stairs`
+  inverts the waterlogged copy and ends EXIT:1.
+- Version: bumped to 0.2.58 (`horizon-mod.toml` and `Cargo.toml`).
+
+### Verification (pin 11cd443, 0.2.58)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with
+`CARGO_INCREMENTAL=0`; `BUILD_LOCAL` was left unset (forwarded) for
+test/lint/build and for check/fits (forwarded check and fits both exit 0 at
+this gate), and set only for the scoped local launcher step and the offscreen
+e2e legs the port's ladder requires, as in slices 49-57 (launcher/channel
+reason for the launcher step, offscreen-renderer reason for e2e). Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | jar blockstate/models/loot inventoried with sha256s, 0 builtin/entity in 10 files, parents reinforced_stairs/reinforced_inner_stairs/reinforced_outer_stairs already carried byte-identical, 26.3 acacia_stairs facing by half by shape by waterlogged, 80 states, ReinforcedStairsBlock declares its own WATERLOGGED (acaciastairs-inventory.log) |
+| Red | 156 passed / 2 failed, pair map and four-property copy (above) |
+| `cargo test --offline` | 158 passed, 0 failed (acaciastairs-test.log, copied to sdk-test.log) |
+| `cargo fmt --check` + clippy -D warnings | exit 0, 0 warnings (acaciastairs-lint.log, copied to sdk-clippy.log; first lint run failed on one fmt arm join in runtime.rs, fixed and re-run green) |
+| `cargo horizon-mod build` twice + sha compare | byte-identical, 1e44a3b8 both times (acaciastairs-build1.log, build2.log) |
+| check + fits (forwarded lease, BUILD_LOCAL unset) | 0.2.58 native-mod format native-1/11cd443/e59da909 for 26.3, 11cd443 made for, CHECK_EXIT:0 FITS_EXIT:0 (acaciastairs-check-fits-forwarded.log) |
+| verify-sdk-package | 1/1, package matches the tree, EXIT 0 (acaciastairs-verify-sdk-package.log, re-run after this notes edit, still 1/1) |
+| check-recipe-types | securitycraft ok, EXIT 0 (acaciastairs-check-recipe-types.log) |
+| Launcher build (local lease, BUILD_LOCAL=1) | compiling securitycraft (1 of 1), native-11cd443-1b7faab9c42b built, EXIT 0 (acaciastairs-launcher-build.log) |
+| In-game PASS (phases 1-67) | PASS + EXIT:0 (securitycraft-e2e/e2e-11cd443-acaciastairs-default.log, copy in repin-11cd443/) |
+| SELFTEST=acacia-stairs | FAIL + EXIT:1 at phase 67 (securitycraft-e2e/e2e-11cd443-selftest-acaciastairs.log, copy in repin-11cd443/) |
+
+Phase 67 quoted from the default leg:
+
+```
+vanilla acacia stairs before: minecraft:acacia_stairs / minecraft:acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the acacia stairs conversion: playing
+reinforcer on the vanilla acacia stairs: {"block":{"block":"securitycraft:reinforced_acacia_stairs","loaded":true,"pos":[89,101,77],"state":"securitycraft:reinforced_acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"},"block_before":"minecraft:acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]","changed":true,"inventory_change":{},"ok":true,"screen":"container"}
+acacia stairs after the reinforcer: securitycraft:reinforced_acacia_stairs / securitycraft:reinforced_acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-acacia-stairs: a placed vanilla minecraft:acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_acacia_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green
+EXIT:0
+```
+
+The converted id and state are read from the parsed ctl block, and phase 66
+(tuff stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63
+(tuff brick stairs), phase 62 (tuff brick slab), phase 61 (polished tuff
+stairs), phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube),
+phase 58 (chiseled tuff cube), phase 57 (polished tuff cube), phase 56
+(command authorization), phase 55 (tuff cube), phase 54 (tuff wall) and every
+earlier phase stay green in the same leg. `SELFTEST=acacia-stairs` inverts
+the waterlogged copy and fails exactly there: expected waterlogged NOT to
+be copied, EXIT:1. No new screenshot leg for this pair: the claim is parsed
+ctl block state, stated explicitly; the leg's pre-existing phase-18
+disguise screenshot assertion is unchanged and green in the same PASS leg.
+No screenshot was taken for phase 67.
+
+Recorded tidies (not gameplay results). Both e2e legs reached their verdicts
+on their first game attempts (default phases 1-67 PASS + EXIT:0; selftest
+failed at its own phase-67 assertion, EXIT:1). The launcher build shell call
+hit the harness 120 s tool timeout and completed in the background with
+EXIT:0 (`native-11cd443-1b7faab9c42b built`); that is a tooling timeout, not
+a build or game failure. The duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical by sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48` to captures
+24-35, 83,144 B) was again present in `securitycraft/repin-11cd443/` and
+broke the `securitycraft` form of `check-e2e-logs.py --strict` (one log
+without an EXIT line); it was renamed to `slot-default-capture-36.log`
+(out of the `e2e*.log` glob), following slices 23-57, after which that form
+is green (85 logs). No new stray capture appeared in
+`securitycraft-e2e/repin-11cd443/` (that directory was empty before the legs
+and remains without a capture log). The
+slot-wrapper captures are kept as `acaciastairs-e2e-{default,selftest}-slot.log`.
+No canonical verdict log was touched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_acacia_stairs block/item -> minecraft:acacia_stairs conversion | tested — phase 67 in game at 11cd443, inverted by SELFTEST=acacia-stairs |
+| facing, half, shape and waterlogged copied (non-default east/top/inner_left/true) | tested — phase 67, all four values read from parsed ctl block; unit tests an_acacia_stairs_pair_converts_both_ways and converting_an_acacia_stairs_copies_all_four_properties |
+| reverse conversion (reinforced acacia stairs -> vanilla stairs) | unit test (above) |
+| carried jar meshes, parent chain and 26.3 80-state schema | tested — acaciastairs-inventory.log |
+| op-gated reinforcer harness commands do not block the owner's gameplay conversion | tested — phase 56 guest refusal + owner reads, and phase 67 conversion via gameplay interact after closing any menu, green in the same leg |
+| phases 54-66 (tuff wall, tuff cube, command authorization, polished tuff cube, chiseled tuff cube, chiseled tuff bricks cube, polished tuff slab, polished tuff stairs, tuff brick slab, tuff brick stairs, tuff bricks cube, tuff slab, tuff stairs) green in the same leg | tested — phases 1-67 green in the same leg at 11cd443 |
+| remaining reinforced family | not ported — 476 of the jar's 521 reinforced blockstates remain uncarried (45 carried), and the other wood, stone, glass and copper families uncarried |
+
+Package. `securitycraft.hmod`, 0.2.58, 266,732 B, SHA-256
+`1e44a3b89f37a00c2f0899c417f157085d7c11e193a8dcc601777b2675e84da1`, 525
+entries, no packed Cargo.lock. Supersedes 0.2.57 (`22d765b0`, 263,842 B,
+517 entries): the bytes differ by the version string and this pair's eight
+new content entries (blockstate, straight/inner/outer meshes, item model,
+26.3 item definition, block declaration and loot table) plus its conversion
+rule and glue.
+
+### Deviations recorded by this slice
+
+1. The jar recipe producing reinforced_acacia_stairs is not carried,
+   exactly as for the other pairs: the crafting recipe from reinforced
+   acacia planks cites it; the reinforcer supplies the converted blocks
+   instead. The jar loot table (single item, survives_explosion) is carried
+   byte-for-byte.
+2. The state rides the position-keyed stash, as in earlier slices: simple
+   reinforced blocks have no block entity, so upstream save-set-load-back is
+   approximated by a stash that is not saved.
+3. Hardness 2.0, iron-block sounds: the port's reinforced-family convention
+   (inherited vanilla acacia stairs hardness; the stable sound group used
+   for every reinforced pair).
+
+### Changelog (0.2.58)
+
+> The acacia stairs pair is carried and proven in game at pin 11cd443:
+> the jar forty-variant blockstate, straight, inner and outer meshes and item
+> model byte-for-byte (zero builtin/entity, parents into the already-carried
+> reinforced stair parents), a forty-fifth conversion pair in the existing
+> single pair table copying facing, half, shape and waterlogged (26.3
+> minecraft:acacia_stairs declares facing by half by shape by
+> waterlogged, eighty states, and the artefact ReinforcedStairsBlock declares
+> its own WATERLOGGED), and the block item bound to the reinforced item part.
+> Phase 67 converts a placed
+> minecraft:acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+> to securitycraft:reinforced_acacia_stairs with all four properties
+> copied, read from parsed ctl block via the owner's gameplay interact after
+> closing any menu (the op-gated harness commands of phase 56 are not used
+> and stay green), inverted by SELFTEST=acacia-stairs; phases 66, 65, 64, 63, 62, 61,
+> 60, 59, 58, 57, 56, 55 and 54 and all earlier phases stay green in the same
+> leg. Version 0.2.58.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
 ## Next slice
 
-Family: the acacia stairs pair (`reinforced_acacia_stairs` ->
-`minecraft:acacia_stairs`), the next reinforced-block family member after the
-tuff stairs, from the same gap line (the whole reinforced-block family; 44
-pairs carried of the jar's 521 reinforced blockstates, 477 remaining; the
-tuff family is now exhausted and the remaining stairs are the next group).
+Family: the andesite stairs pair (`reinforced_andesite_stairs` ->
+`minecraft:andesite_stairs`), the next reinforced-block family member after the
+acacia stairs, from the same gap line (the whole reinforced-block family; 45
+pairs carried of the jar's 521 reinforced blockstates, 476 remaining; the
+remaining stairs are the next group, andesite first alphabetically among
+those not yet carried).
 Tier deep, same conversion shape as the stairs pairs (copying facing, half,
 shape and waterlogged); no renderer, block entity or hook kind expected.
 
-Gate first: inventory the jar reinforced_acacia_stairs files (blockstate with
+Gate first: inventory the jar reinforced_andesite_stairs files (blockstate with
 its facing/half/shape variants, straight, inner and outer meshes, item
 model and loot with sha256s, zero builtin/entity, leaf parents resolving to
 the already-carried reinforced stair parents, and the 26.3
-minecraft:acacia_stairs schema and state count re-derived at that gate, not
+minecraft:andesite_stairs schema and state count re-derived at that gate, not
 assumed from this one, settling whether waterlogged is copied from the
 artefact stairs class and the 26.3 schema there). Stop with
 blocked(symbol) if a renderer is needed.
 
 In-game assertion that would prove it: place a
-minecraft:acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true],
+minecraft:andesite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true],
 convert with the carried reinforcer after closing any menu, and assert
-securitycraft:reinforced_acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
-from parsed ctl block; a new SELFTEST=acacia-stairs must invert the
-waterlogged copy and end EXIT:1. Phase 66 (tuff stairs), phase 65 (tuff
-slab), phase 64 (tuff bricks cube), phase 63 (tuff brick stairs), phase 62
-(tuff brick slab), phase 61 (polished tuff stairs), phase 60 (polished tuff
-slab), phase 59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube),
-phase 57 (polished tuff cube), phase 56 (command authorization), phase 55
-(tuff cube), phase 54 (tuff wall) and the earlier pairs must stay green in the
-same leg.
+securitycraft:reinforced_andesite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+from parsed ctl block; a new SELFTEST=andesite-stairs must invert the
+waterlogged copy and end EXIT:1. Phase 67 (acacia stairs), phase 66 (tuff
+stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63 (tuff
+brick stairs), phase 62 (tuff brick slab), phase 61 (polished tuff stairs),
+phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58
+(chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command
+authorization), phase 55 (tuff cube), phase 54 (tuff wall) and the earlier
+pairs must stay green in the same leg.
