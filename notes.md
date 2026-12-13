@@ -14880,3 +14880,248 @@ from parsed ctl block; a new `SELFTEST=dark-prismarine-stairs` must invert the w
 EXIT:1 (phase 81). Phase 80 (dark oak stairs), phase 79 (cut copper stairs), phase 78 (crystal quartz stairs), phase 77
 (crimson stairs), phase 76 (cobblestone stairs), phase 75 (cobbled deepslate stairs), phase 74
 (cherry stairs), phase 73 (brick stairs), phase 72 (blackstone stairs), phase 71 (birch stairs), phase 70 (bamboo stairs), phase 69 (bamboo mosaic stairs), phase 68 (andesite stairs), phase 67 (acacia stairs), phase 66 (tuff stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63 (tuff brick stairs), phase 62 (tuff brick slab), phase 61 (polished tuff stairs), phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54 (tuff wall) and the earlier pairs must stay green in the same leg.
+
+## Slice 72 — the dark prismarine stairs pair copying facing, half, shape and waterlogged — 0.2.72
+
+**Slice.** The verbatim Next slice of slice 71: the dark prismarine stairs pair
+(`reinforced_dark_prismarine_stairs` -> `minecraft:dark_prismarine_stairs`), the next
+reinforced-block family member after the dark oak stairs, gate-green at pin
+`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (mixins `e59da909` unchanged).
+Class content, tier deep; the delivered shape is one more conversion pair in the existing single
+pair table — static jar meshes, the tool-gated item conversion the earlier pairs use, and the
+stairs property set — no new block entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The reinforced stairs' own id —
+blockstate, straight/inner/outer model, loot entry name and random_sequence, the lang line
+"Reinforced Dark Prismarine Stairs" and the crafting recipe producing it from reinforced dark
+prismarine (`data/securitycraft/recipe/reinforced_dark_prismarine_stairs.json`, shaped B/BBB/BBB from
+`securitycraft:reinforced_dark_prismarine`, plus a stonecutting recipe from the same) — is
+`securitycraft:reinforced_dark_prismarine_stairs`. Its blockstate has forty variants keyed on
+facing, half and shape (straight to the stairs mesh, inner shapes to the inner mesh, outer shapes
+to the outer mesh). That is the id this slice carries and converts to and from
+`minecraft:dark_prismarine_stairs`.
+
+**Gate first — COUNTERPART verdict: vanilla, not jar-own.**
+[`darkprismarinestairs-inventory.log`](../../_shared/evidence/securitycraft/darkprismarinestairs-inventory.log)
+(gate script `darkprismarinestairs-gate.py` beside it):
+the jar's blockstate, three meshes, item model and loot table inventoried byte-for-byte
+(sha256s recorded: blockstate `ca6d0fae`, straight model `91fd1306`, inner model `26ee5943`,
+outer model `50a9f24f`, item model `3f91ec54`, loot `b31f6c58`, jar sha256 `75ac9e73c60caf58df7069f167dbacc00a640e1418207dff654f56a5fdb5f229`,
+size 5,193,371 B); zero builtin/entity (0 hits in 10 files scanned, including parents);
+the leaf parents into the already-carried reinforced stair parents (`reinforced_stairs`,
+`reinforced_inner_stairs` and `reinforced_outer_stairs`, all byte-identical to the jar, sha256
+`b4afc200`, `9bc1da66` and `a35175a7`, ending at vanilla `block/block`); textures
+`minecraft:block/dark_prismarine` on bottom, side and top, no new texture or template.
+There is no jar-own
+`securitycraft:dark_prismarine_stairs` at all — no blockstate, model, lang line or recipe (the gate
+logs lang `None` for it and the reinforced recipes result in the reinforced id from
+`securitycraft:reinforced_dark_prismarine`). The counterpart is vanilla
+`minecraft:dark_prismarine_stairs`, exactly as the earlier vanilla stairs pairs.
+Verdict recorded in the gate log:
+**carry `securitycraft:reinforced_dark_prismarine_stairs` as the 59th conversion pair to vanilla
+`minecraft:dark_prismarine_stairs`** — no renderer, no missing parent, not blocked. The same
+inventory counts the jar's 521 reinforced blockstates: 58 carried before this slice, 463
+remaining before, **462 remaining after** (59 carried).
+
+The prepared 26.3 `model-states.json` (re-derived at this gate, not assumed from the dark oak
+stairs) declares `minecraft:dark_prismarine_stairs` with schema facing (east/north/south/west)
+by half (bottom/top) by shape (inner_left/inner_right/outer_left/outer_right/straight) by
+waterlogged (false/true) — exactly those four keys, 80 states, and
+the prepared gameplay facts give vanilla dark prismarine stairs hardness 1.5, explosion resistance
+6.0, requires tool. That vanilla stairs template is the schema the carried reinforced block
+declares.
+
+The ruling is already settled (slice 52): the jar blockstate's forty variants omit waterlogged
+because the meshes do not vary by it, and the artefact class `ReinforcedStairsBlock` declares its
+own `WATERLOGGED` alongside FACING, HALF, SHAPE, implements `SimpleWaterloggedBlock`, and its
+constructor registers the default state facing=north, half=bottom, shape=straight,
+waterlogged=false (re-derived at this gate: the class names WATERLOGGED, FACING, HALF, SHAPE and
+SimpleWaterloggedBlock). Upstream `convertTo*` copies every source property the target declares,
+and the target declares waterlogged — so facing, half, shape and waterlogged are all copied,
+exactly as the earlier stairs pairs do. No renderer, no missing parent -> proceeded (no blocked
+symbol, and not blocked on the ruling).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while the
+pair table still held fifty-eight pairs and no dark prismarine stairs arm existed. Forwarded
+`cargo test --offline` `BUILD_LOCAL` unset
+([`darkprismarinestairs-red.log`](../../_shared/evidence/securitycraft/darkprismarinestairs-red.log)):
+184 passed / 2 failed, cargo exit 101 — pair map None vs the dark prismarine stairs, and converted
+state bare id vs the expected four-property copy.
+
+The pair table gained the fifty-ninth pair (grew to 59 entries) — the same single table the
+walls, cubes and earlier stairs ride; `converted_properties` selects the existing stairs set for
+both dark prismarine stairs ids (`minecraft:dark_prismarine_stairs` and
+`securitycraft:reinforced_dark_prismarine_stairs`); the item was bound in `Hooks::register` to the
+reinforced item part only (the crimson stairs precedent: conversion runs on the tool use, no
+block-scoped part). 186 tests pass.
+
+**Authorization note (why phase 81 is unaffected by 0.2.47).** The harness calls the reinforcer
+in phase 81 as the owner (op) player through gameplay interact with the carried reinforcer item
+selected — the same path phases 24, 25, 27, 55, 57-80 use — not through the op-gated reinforcer
+harness commands. Phase 56's level-0 guest refusal therefore cannot block the conversion, and it
+stays green in the same leg (owner op path answers after the guest leaves).
+
+### What the slice adds
+
+- Pure rules (`runtime::converted_block`, `converted_properties`, `converted_state`): the
+  fifty-ninth conversion pair in both directions, copying facing, half, shape and waterlogged
+  for the stairs, between `securitycraft:reinforced_dark_prismarine_stairs` and
+  `minecraft:dark_prismarine_stairs`.
+- Carried content: the jar's forty-variant blockstate, straight, inner and outer meshes and item
+  model byte-for-byte, a 26.3 item definition, block declaration (dark prismarine stairs template,
+  hardness 1.5), single-item loot table (see deviation 1), lang line, creative-tab and
+  pickaxe-tag entries. No new texture and no new parent: the meshes use the vanilla dark prismarine
+  texture through the carried reinforced stair parents, and the item model parents to its own
+  block model.
+- Glue: the new block item bound to the reinforced item part — nothing else; the tool parts
+  already bound convert it.
+- Harness: `tools/e2e.sh` phase 81 — place
+  `minecraft:dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+  in phase 55's cell, close any menu, convert with the carried reinforcer (gameplay interact by
+  the owner), assert the reinforced id with all four properties copied from parsed ctl block;
+  `SELFTEST=dark-prismarine-stairs` inverts the waterlogged copy and ends EXIT:1.
+- Version: bumped to 0.2.72 (`horizon-mod.toml` and `Cargo.toml`).
+
+### Verification (pin 11cd443, 0.2.72)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left unset (forwarded) for test/lint/build and for check/fits (forwarded check and fits both
+exit 0 at this gate — kept forwarded, as proven in slices 53-71 including the no-local-fallback
+slices 70-71), and set only for the scoped local launcher step and the offscreen e2e legs the port's
+ladder requires, as in slices 49-71 (launcher/channel reason for the launcher step,
+offscreen-renderer reason for e2e). Logs in `../_shared/evidence/securitycraft/` (canonical e2e
+copies in `../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | jar blockstate/models/loot inventoried with sha256s, 0 builtin/entity in 10 files, parents reinforced_stairs/reinforced_inner_stairs/reinforced_outer_stairs already carried byte-identical, COUNTERPART verdict vanilla minecraft:dark_prismarine_stairs (no jar-own securitycraft:dark_prismarine_stairs), 26.3 dark_prismarine_stairs facing by half by shape by waterlogged, 80 states, hardness 1.5 requires_tool, ReinforcedStairsBlock declares its own WATERLOGGED (darkprismarinestairs-inventory.log) |
+| Red | 184 passed / 2 failed, pair map and four-property copy (above) |
+| `cargo test --offline` | 186 passed, 0 failed (darkprismarinestairs-test.log, copied to sdk-test.log) |
+| `cargo fmt --check` + clippy -D warnings | exit 0, 0 warnings (darkprismarinestairs-lint.log, copied to sdk-clippy.log; one forwarded fmt fix to the two new formatting spots, then clean) |
+| `cargo horizon-mod build` twice + sha compare | byte-identical, fa161e16 both times (darkprismarinestairs-build1.log, build2.log) |
+| check + fits (forwarded lease, BUILD_LOCAL unset) | 0.2.72 native-mod format native-1/11cd443/e59da909 for 26.3, 11cd443 made for, CHECK_EXIT:0 FITS_EXIT:0 (darkprismarinestairs-check-fits-forwarded.log) |
+| verify-sdk-package | 1/1, package matches the tree, EXIT 0 (darkprismarinestairs-verify-sdk-package.log) |
+| check-recipe-types | securitycraft ok, EXIT 0 (darkprismarinestairs-check-recipe-types.log) |
+| Launcher build (local lease, BUILD_LOCAL=1) | compiling securitycraft (1 of 1), native-11cd443-2f81d57803d2 built, EXIT 0 first attempt (darkprismarinestairs-launcher-build.log; no exit-10 launcher-lock attempt this slice, so no sleep-45 retry was needed) |
+| In-game PASS (phases 1-81) | PASS + EXIT:0 (securitycraft-e2e/e2e-11cd443-darkprismarinestairs-default.log, copy in repin-11cd443/) |
+| SELFTEST=dark-prismarine-stairs | FAIL + EXIT:1 at phase 81 (securitycraft-e2e/e2e-11cd443-selftest-darkprismarinestairs.log, copy in repin-11cd443/) |
+
+Phase 81 quoted from the default leg:
+
+```
+vanilla dark prismarine stairs before: minecraft:dark_prismarine_stairs / minecraft:dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the dark prismarine stairs conversion: playing
+reinforcer on the vanilla dark prismarine stairs: {"block":{"block":"securitycraft:reinforced_dark_prismarine_stairs","loaded":true,"pos":[89,101,77],"state":"securitycraft:reinforced_dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"},"block_before":"minecraft:dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]","changed":true,"inventory_change":{"minecraft:oak_stairs":-1,"minecraft:stone":-1,"securitycraft:universal_block_reinforcer_lvl1":-1},"ok":true,"screen":"container"}
+dark prismarine stairs after the reinforcer: securitycraft:reinforced_dark_prismarine_stairs / securitycraft:reinforced_dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-dark-prismarine-stairs: a placed vanilla minecraft:dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_dark_prismarine_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green
+EXIT:0
+```
+
+The converted id and state are read from the parsed ctl block, and phase 80 (dark oak stairs), phase 79 (cut copper stairs), phase 78 (crystal quartz
+stairs), phase 77 (crimson stairs), phase 76 (cobblestone stairs), phase 75 (cobbled deepslate
+stairs), phase 74 (cherry stairs), phase 73 (brick stairs), phase 72 (blackstone stairs),
+phase 71 (birch stairs), phase 70 (bamboo stairs), phase 69 (bamboo mosaic stairs), phase 68
+(andesite stairs), phase 67 (acacia stairs), phase 66 (tuff stairs), phase 65 (tuff slab),
+phase 64 (tuff bricks cube), phase 63 (tuff brick stairs), phase 62 (tuff brick slab), phase 61
+(polished tuff stairs), phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube),
+phase 58 (chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command authorization),
+phase 55 (tuff cube), phase 54 (tuff wall) and every earlier phase stay green in the same leg.
+`SELFTEST=dark-prismarine-stairs` inverts the waterlogged copy and fails exactly there: expected
+waterlogged NOT to be copied, EXIT:1. No new screenshot leg for this pair: the claim is parsed
+ctl block state, stated explicitly; the leg's pre-existing phase-18 disguise screenshot
+assertion is unchanged and green in the same PASS leg. No screenshot was taken for phase 81.
+
+Recorded tidy (not a gameplay result). Both e2e legs completed this slice in-turn (default PASS +
+EXIT:0; selftest FAIL + EXIT:1 at its own phase-81 assertion) with long timeouts to the last EXIT
+line; no background timeout was lost and no launcher-lock retry was needed this slice (the
+launcher build passed on its first attempt). The
+slot-wrapper captures are kept as `darkprismarinestairs-e2e-{default,selftest}-slot.log` and
+`darkprismarinestairs-launcher-build.log`. The stale duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical by sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48` to
+`slot-default-capture-40.log`, 83,144 B, the same capture slices 23-71 recorded) was again present
+and broke the `securitycraft` form of `check-e2e-logs.py --strict`; it was renamed to
+`slot-default-capture-50.log` (out of the `e2e*.log` glob), following slices 23-71, after which
+that form is green. No canonical verdict log was touched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_dark_prismarine_stairs block/item -> minecraft:dark_prismarine_stairs conversion | tested — phase 81 in game at 11cd443, inverted by SELFTEST=dark-prismarine-stairs |
+| facing, half, shape and waterlogged copied (non-default east/top/inner_left/true) | tested — phase 81, all four values read from parsed ctl block; unit tests a_dark_prismarine_stairs_pair_converts_both_ways and converting_a_dark_prismarine_stairs_copies_all_four_properties |
+| reverse conversion (reinforced dark prismarine stairs -> vanilla dark prismarine stairs) | unit test (above) |
+| carried jar meshes, parent chain and 26.3 80-state dark prismarine schema, scope | tested — darkprismarinestairs-inventory.log (schema keys are exactly facing/half/shape/waterlogged) |
+| op-gated reinforcer harness commands do not block the owner's gameplay conversion | tested — phase 56 guest refusal + owner reads, and phase 81 conversion via gameplay interact after closing any menu, green in the same leg |
+| phases 54-80 (tuff wall, tuff cube, command authorization, polished tuff cube, chiseled tuff cube, chiseled tuff bricks cube, polished tuff slab, polished tuff stairs, tuff brick slab, tuff brick stairs, tuff bricks cube, tuff slab, tuff stairs, acacia stairs, andesite stairs, bamboo mosaic stairs, bamboo stairs, birch stairs, blackstone stairs, brick stairs, cherry stairs, cobbled deepslate stairs, cobblestone stairs, crimson stairs, crystal quartz stairs, cut copper stairs, dark oak stairs) green in the same leg | tested — phases 1-81 green in the same leg at 11cd443 |
+| remaining reinforced family | not ported — 462 of the jar's 521 reinforced blockstates remain uncarried (59 carried), and the other wood, stone, glass and copper families uncarried |
+
+Package. `securitycraft.hmod`, 0.2.72, 311,106 B, SHA-256
+`fa161e162fee4694b61c77e82c782045b6f23e72b50313eee8ec8db7caeb41ea`, 646
+entries, no packed Cargo.lock. Supersedes 0.2.71 (`d4d19ad7`, 308,058 B, 638
+entries): the bytes differ by the version string and this pair's eight new content entries
+(blockstate, straight/inner/outer meshes, item model, 26.3 item definition, block declaration
+and loot table) plus its conversion rule and glue.
+
+### Deviations recorded by this slice
+
+1. The jar recipes producing reinforced_dark_prismarine_stairs are not carried, exactly as for the
+   other pairs: the crafting recipe from reinforced dark prismarine
+   cites it; the reinforcer supplies the converted blocks instead. The jar loot
+   table (single item, survives_explosion) is carried byte-for-byte.
+2. The state rides the position-keyed stash, as in earlier slices: simple reinforced blocks have
+   no block entity, so upstream save-set-load-back is approximated by a stash that is not saved.
+3. Hardness 1.5, iron-block sounds: the reinforced-family convention (inherited vanilla dark
+   prismarine stairs hardness 1.5, from the prepared 26.3 gameplay facts; the stable sound group
+   used for every reinforced pair, with 3.6e6 explosion resistance).
+
+### Changelog (0.2.72)
+
+> The dark prismarine stairs pair is carried and proven in game at pin 11cd443: the jar forty-variant
+> blockstate, straight, inner and outer meshes and item model byte-for-byte (zero builtin/entity,
+> parents into the already-carried reinforced stair parents), a fifty-ninth conversion pair in
+> the existing single pair table copying facing, half, shape and waterlogged (26.3
+> minecraft:dark_prismarine_stairs declares facing by half by shape by waterlogged, eighty states,
+> and the artefact ReinforcedStairsBlock declares its own WATERLOGGED), and the block item bound to the
+> reinforced item part. Phase 81 converts a placed
+> minecraft:dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+> to securitycraft:reinforced_dark_prismarine_stairs with all four properties copied, read from
+> parsed ctl block via the owner's gameplay interact after closing any menu (the op-gated harness
+> commands of phase 56 are not used and stay green), inverted by SELFTEST=dark-prismarine-stairs;
+> phases 80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 68, 67, 66, 65, 64, 63, 62, 61, 60, 59, 58, 57,
+> 56, 55 and 54 and all earlier phases stay green in the same leg. Version 0.2.72.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the deepslate brick stairs pair (`reinforced_deepslate_brick_stairs` ->
+`minecraft:deepslate_brick_stairs`), the next reinforced-block family member after the dark prismarine
+stairs, from the same gap line (the whole reinforced-block family; 59 pairs carried of the jar's
+521 reinforced blockstates, 462 remaining; the remaining stairs are the next group, deepslate brick
+next alphabetically among those not yet carried after dark prismarine, per this slice's gate
+inventory which lists reinforced_deepslate_brick_stairs first after dark prismarine).
+Tier deep, same conversion shape as the stairs pairs (copying facing, half, shape and
+waterlogged); no renderer, block entity or hook kind expected.
+
+Gate first: inventory the jar reinforced_deepslate_brick_stairs files (blockstate with its
+facing/half/shape variants, straight, inner and outer meshes, item model and loot with sha256s,
+zero builtin/entity, leaf parents resolving to the already-carried reinforced stair parents,
+the counterpart verdict re-derived there — vanilla `minecraft:deepslate_brick_stairs` expected, verify
+not jar-own — and the 26.3 `minecraft:deepslate_brick_stairs` schema and state count re-derived at that
+gate, not assumed from this one, settling whether waterlogged is copied from the artefact
+stairs class and the 26.3 schema there). Stop with blocked(symbol) if a renderer is needed.
+
+Forwarded-first tightening applies as in this slice: BUILD_LOCAL unset for test/lint/build/check/
+fits first (keep forwarded unless a measured failure is logged); scoped local BUILD_LOCAL=1 only
+for the launcher step and the offscreen e2e, with the reason said (launcher lock exit 10: retry
+in-turn after sleep 45, slice66-68 precedent).
+
+In-game assertion that would prove it: place a
+`minecraft:deepslate_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, convert
+with the carried reinforcer after closing any menu, and assert
+`securitycraft:reinforced_deepslate_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+from parsed ctl block; a new `SELFTEST=deepslate-brick-stairs` must invert the waterlogged copy and end
+EXIT:1 (phase 82). Phase 81 (dark prismarine stairs), phase 80 (dark oak stairs), phase 79 (cut copper stairs), phase 78 (crystal quartz stairs), phase 77
+(crimson stairs), phase 76 (cobblestone stairs), phase 75 (cobbled deepslate stairs), phase 74
+(cherry stairs), phase 73 (brick stairs), phase 72 (blackstone stairs), phase 71 (birch stairs), phase 70 (bamboo stairs), phase 69 (bamboo mosaic stairs), phase 68 (andesite stairs), phase 67 (acacia stairs), phase 66 (tuff stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63 (tuff brick stairs), phase 62 (tuff brick slab), phase 61 (polished tuff stairs), phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54 (tuff wall) and the earlier pairs must stay green in the same leg.
