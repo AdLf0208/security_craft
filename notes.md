@@ -10322,3 +10322,241 @@ slab), phase 59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube),
 phase 57 (polished tuff cube), phase 56 (command authorization), phase 55
 (tuff cube), phase 54 (tuff wall) and the earlier pairs must stay green in
 the same leg.
+
+## Slice 53 — the tuff brick slab pair copying type and waterlogged — 0.2.53
+
+**Slice.** The verbatim Next slice of slice 52: the tuff brick slab pair
+(`reinforced_tuff_brick_slab` -> `minecraft:tuff_brick_slab`), the next
+reinforced-block family member after the polished tuff stairs, gate-green at pin
+`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (mixins `e59da909` unchanged).
+Class content, tier deep; the delivered shape is unchanged (one more conversion
+pair in the existing single pair table, static jar meshes, the tool-gated item
+conversion the earlier pairs use, and the slab property set) — no new block
+entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The slab's own id —
+blockstate, slab and slab-top model, item model and loot filenames, the loot
+entry name and random_sequence, the lang line "Reinforced Tuff Brick Slab"
+and the crafting/stonecutting recipes producing it from reinforced tuff bricks
+and reinforced tuff — is `securitycraft:reinforced_tuff_brick_slab`. Its
+blockstate has three variants keyed only on type (bottom naming the slab mesh,
+top naming the slab-top mesh, double naming the reinforced tuff bricks cube
+mesh). That is the id this slice carries and converts to and from
+`minecraft:tuff_brick_slab`.
+
+**Gate first — no renderer gap.**
+[`tuffbrickslab-inventory.log`](../../_shared/evidence/securitycraft/tuffbrickslab-inventory.log):
+the jar's blockstate, slab mesh, slab-top mesh, double mesh, item model and
+loot table inventoried byte-for-byte (sha256s recorded: blockstate `4d16b65c`,
+slab model `ab8c0fed`, slab-top model `1650cac0`, double cube mesh
+`30d6c09a`, item model `76335307`, loot `5f61538f`); zero builtin/entity
+(0 hits in 11 files scanned, including the parents and the corrected double
+mesh); the leaf parents into the already-carried slab parents
+(`reinforced_slab` and `reinforced_slab_top`, both byte-identical to the jar,
+sha256 `fda4a0d7` and `08c4b85d`); the double variant names the
+`reinforced_tuff_bricks` cube mesh, whose parent `reinforced_cube_all` is
+already carried byte-identical — that one mesh file is carried with this slab
+so the double variant resolves (the cube blockstate pair itself is not
+carried by this slice and stays in the remaining list); the prepared 26.3
+`model-states.json` (re-derived at this gate, not assumed from the polished
+tuff slab) declares `minecraft:tuff_brick_slab` with schema type
+(bottom/double/top) by waterlogged (false/true), 6 states; the artefact
+ReinforcedSlabBlock class declares WATERLOGGED, SLAB_TYPE and
+SimpleWaterloggedBlock (re-derived at this gate). Both properties are
+therefore copied, exactly as the oak and polished tuff slab pairs do (the
+slab waterlogged ruling settled in slice 52). No renderer, no missing parent
+-> proceeded (no blocked symbol).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to
+`src/runtime.rs` while the pair table still held thirty-nine pairs and the
+slab set covered only the oak and polished tuff slabs. Forwarded `cargo test
+--offline` `BUILD_LOCAL` unset
+([`tuffbrickslab-red.log`](../../_shared/evidence/securitycraft/tuffbrickslab-red.log)):
+146 passed / 2 failed, EXIT 101 — pair map None vs the tuff brick slab, and
+converted state bare id vs the expected type and waterlogged copy.
+
+The pair table gained the fortieth pair (grew to 40 entries) — the same
+single table the walls, cubes, oak stairs, oak slab and polished tuff pairs
+ride; `converted_properties` selects the existing slab set for both tuff
+brick slab ids; the item was bound in `Hooks::register` to the reinforced
+item part only (the cube and slab precedent: conversion runs on the tool use,
+no block-scoped part). 148 tests pass.
+
+**Authorization note (why phase 62 is unaffected by 0.2.47).** The harness
+calls the reinforcer in phase 62 as the owner (op) player through gameplay
+interact with the carried reinforcer item selected — the same path phases
+24, 25, 27, 55, 57, 58, 59, 60 and 61 use — not through the op-gated reinforcer
+harness commands. Phase 56's level-0 guest refusal therefore cannot block
+the conversion, and it stays green in the same leg (owner op path answers
+after the guest leaves).
+
+### What the slice adds
+
+- Pure rules (`runtime::converted_block`, `converted_properties`,
+  `converted_state`): the fortieth conversion pair in both directions,
+  copying type and waterlogged for the slab.
+- Carried content: the jar's three-variant blockstate, slab mesh, slab-top
+  mesh, double cube mesh and item model byte-for-byte, a 26.3 item definition,
+  block declaration (tuff brick slab template, hardness 1.5), single-item loot
+  table (see deviation 2), lang line, creative-tab and pickaxe-tag entries.
+  No new texture and no new parent: the meshes use the vanilla tuff bricks
+  texture through the carried reinforced slab parents, and the cube parent
+  chain was already carried.
+- Glue: the new block item bound to the reinforced item part — nothing else;
+  the tool parts already bound convert it.
+- Harness: `tools/e2e.sh` phase 62 — place
+  `minecraft:tuff_brick_slab[type=top,waterlogged=true]` in phase 55's cell,
+  close any menu, convert with the carried reinforcer (gameplay interact by
+  the owner, no fixed face for the half-height top slab as in phases 27/60),
+  assert the reinforced id with both properties copied from parsed ctl block;
+  `SELFTEST=tuff-brick-slab` inverts the waterlogged copy and ends EXIT:1.
+- Version: bumped to 0.2.53 (`horizon-mod.toml` and `Cargo.toml`).
+
+### Verification (pin 11cd443, 0.2.53)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with
+`CARGO_INCREMENTAL=0`; `BUILD_LOCAL` was left unset (forwarded) for
+test/lint/build and for check/fits (forwarded check and fits both exit 0 at
+this gate), and set only for the scoped local launcher step and the offscreen
+e2e legs the port's ladder requires, as in slices 49-52. Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | jar blockstate/models/loot inventoried with sha256s, 0 builtin/entity in 11 files, parents reinforced_slab/reinforced_slab_top already carried byte-identical, double mesh reinforced_tuff_bricks carried with this slab (parent reinforced_cube_all carried), 26.3 tuff_brick_slab type by waterlogged, 6 states, ReinforcedSlabBlock declares WATERLOGGED (tuffbrickslab-inventory.log) |
+| Red | 146 passed / 2 failed, pair map and both-property copy (above) |
+| `cargo test --offline` | 148 passed, 0 failed (tuffbrickslab-test.log, copied to sdk-test.log) |
+| `cargo fmt --check` + clippy -D warnings | exit 0, 0 warnings (tuffbrickslab-lint.log, copied to sdk-clippy.log; first lint run failed on one fmt line join in support.rs, fixed and re-run green) |
+| `cargo horizon-mod build` twice + sha compare | byte-identical, a72fedc5 both times (tuffbrickslab-build1.log, build2.log) |
+| check + fits (forwarded lease, BUILD_LOCAL unset) | 0.2.53 native-mod format native-1/11cd443/e59da909 for 26.3, 11cd443 made for, CHECK_EXIT:0 FITS_EXIT:0 (tuffbrickslab-check-fits-forwarded.log) |
+| verify-sdk-package | 1/1, package matches the tree, EXIT 0 (tuffbrickslab-verify-sdk-package.log, re-run after this notes edit, still 1/1) |
+| check-recipe-types | securitycraft ok, EXIT 0 (tuffbrickslab-check-recipe-types.log) |
+| Launcher build (local lease, BUILD_LOCAL=1) | compiling securitycraft (1 of 1), native-11cd443-d91a91a9a812 built, EXIT 0 (tuffbrickslab-launcher-build.log) |
+| In-game PASS (phases 1-62) | PASS + EXIT:0 (securitycraft-e2e/e2e-11cd443-tuffbrickslab-default.log, copy in repin-11cd443/) |
+| SELFTEST=tuff-brick-slab | FAIL + EXIT:1 at phase 62 (securitycraft-e2e/e2e-11cd443-selftest-tuffbrickslab.log, copy in repin-11cd443/) |
+
+Phase 62 quoted from the default leg:
+
+```
+vanilla tuff brick slab before: minecraft:tuff_brick_slab / minecraft:tuff_brick_slab[type=top,waterlogged=true]
+screen before the tuff brick slab conversion: playing
+reinforcer on the vanilla tuff brick slab: {"block":{"block":"securitycraft:reinforced_tuff_brick_slab","loaded":true,"pos":[89,101,77],"state":"securitycraft:reinforced_tuff_brick_slab[type=top,waterlogged=true]"},"block_before":"minecraft:tuff_brick_slab[type=top,waterlogged=true]","changed":true,"inventory_change":{},"ok":true,"screen":"container"}
+tuff brick slab after the reinforcer: securitycraft:reinforced_tuff_brick_slab / securitycraft:reinforced_tuff_brick_slab[type=top,waterlogged=true]
+PASS-tuff-brick-slab: a placed vanilla minecraft:tuff_brick_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_tuff_brick_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green
+EXIT:0
+```
+
+The converted id and state are read from the parsed ctl block, and phase 61
+(polished tuff stairs), phase 60 (polished tuff slab), phase 59 (chiseled
+tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff
+cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54
+(tuff wall) and every earlier phase stay green in the same leg.
+`SELFTEST=tuff-brick-slab` inverts the waterlogged copy and fails exactly
+there: expected waterlogged NOT to be copied, EXIT:1. No new screenshot leg
+for this pair: the claim is parsed ctl block state, stated explicitly; the
+leg's pre-existing phase-18 disguise screenshot assertion is unchanged and
+green in the same PASS leg. No screenshot was taken for phase 62.
+
+Recorded tidies (not gameplay results). Both legs reached their verdicts on
+their first game attempts (default phases 1-62 PASS + EXIT:0; selftest failed
+at its own phase-62 assertion, EXIT:1; the first default-leg invocation
+exited 127 before any game ran on a relative script path and was retried
+with the absolute path, no game verdict from that attempt). The duplicate
+truncated capture `repin-11cd443/e2e-default-slot.log` (byte-identical to
+captures 24-29, 83,144 B, sha256 40019c04) was again present before the legs;
+it was renamed to `slot-default-capture-30.log`, following slices 23-52, and
+no new stray slot log appeared after the legs. The slot-wrapper captures are
+kept as `tuffbrickslab-e2e-{default,selftest}-slot.log`. The canonical
+PASS/FAIL verdict logs are untouched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_tuff_brick_slab block/item -> minecraft:tuff_brick_slab conversion | tested — phase 62 in game at 11cd443, inverted by SELFTEST=tuff-brick-slab |
+| type and waterlogged copied (non-default type=top, waterlogged=true) | tested — phase 62, both values read from parsed ctl block; unit tests a_tuff_brick_slab_pair_converts_both_ways and converting_a_tuff_brick_slab_copies_type_and_waterlogged |
+| reverse conversion (reinforced tuff brick slab -> vanilla slab) | unit test (above) |
+| carried jar meshes, parent chain, double mesh and 26.3 6-state schema | tested — tuffbrickslab-inventory.log |
+| op-gated reinforcer harness commands do not block the owner's gameplay conversion | tested — phase 56 guest refusal + owner reads, and phase 62 conversion via gameplay interact after closing any menu, green in the same leg |
+| phases 54-61 (tuff wall, tuff cube, command authorization, polished tuff cube, chiseled tuff cube, chiseled tuff bricks cube, polished tuff slab, polished tuff stairs) green in the same leg | tested — phases 1-62 green in the same leg at 11cd443 |
+| remaining reinforced family | not ported — 481 of the jar's 521 reinforced blockstates remain uncarried (40 carried), including the tuff-family remainder (reinforced_tuff_brick_stairs, reinforced_tuff_bricks, reinforced_tuff_slab, reinforced_tuff_stairs) and the other wood, stone, glass and copper families |
+
+Package. `securitycraft.hmod`, 0.2.53, 254,438 B, SHA-256
+`a72fedc5df98da8d219d66589d9c1e7bfca3b0230e9e24b8156a861332f369dd`, 489
+entries, no packed Cargo.lock. Supersedes 0.2.52 (`bc974f84`, 251,812 B,
+481 entries): the bytes differ by the version string and this pair's eight
+new content entries (blockstate, slab and slab-top meshes, the double cube
+mesh, item model, 26.3 item definition, block declaration and loot table)
+plus its conversion rule and glue.
+
+### Deviations recorded by this slice
+
+1. The jar recipes producing reinforced_tuff_brick_slab are not carried,
+   exactly as for the other pairs: the crafting recipe from reinforced tuff
+   bricks and the stonecutting recipes from reinforced polished tuff,
+   reinforced tuff bricks and reinforced tuff cite it; the reinforcer supplies
+   the converted blocks instead.
+2. The double-slab set_count 2 loot function is not carried — the port
+   carries the reinforced-family single-item loot table, as for the oak and
+   polished tuff slab pairs; the jar loot is inventoried in the gate log.
+3. The state rides the position-keyed stash, as in earlier slices: simple
+   reinforced blocks have no block entity, so upstream save-set-load-back is
+   approximated by a stash that is not saved.
+4. Hardness 1.5, iron-block sounds: the port's reinforced-family convention
+   (inherited vanilla tuff bricks hardness; the stable sound group used for
+   every reinforced pair).
+5. The reinforced_tuff_bricks cube mesh is carried with this slab (the double
+   variant names it) although the cube pair's blockstate is not carried yet;
+   only the mesh file travels, no cube block/item/loot is registered by this
+   slice, and reinforced_tuff_bricks stays in the remaining count.
+
+### Changelog (0.2.53)
+
+> The tuff brick slab pair is carried and proven in game at pin 11cd443:
+> the jar three-variant blockstate, slab and slab-top meshes, the double
+> cube mesh and item model byte-for-byte (zero builtin/entity, parents into
+> the already-carried reinforced slab parents), a fortieth conversion pair
+> in the existing single pair table copying type and waterlogged (26.3
+> minecraft:tuff_brick_slab declares type by waterlogged, six states, and
+> the artefact slab class declares WATERLOGGED), and the block item bound to
+> the reinforced item part. Phase 62 converts a placed
+> minecraft:tuff_brick_slab[type=top,waterlogged=true] to
+> securitycraft:reinforced_tuff_brick_slab with both properties copied,
+> read from parsed ctl block via the owner's gameplay interact after closing
+> any menu (the op-gated harness commands of phase 56 are not used and stay
+> green), inverted by SELFTEST=tuff-brick-slab; phases 61, 60, 59, 58, 57, 56,
+> 55 and 54 and all earlier phases stay green in the same leg. Version 0.2.53.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the tuff brick stairs pair (`reinforced_tuff_brick_stairs` ->
+`minecraft:tuff_brick_stairs`), the next reinforced-block family member after
+the tuff brick slab, from the same gap line (the whole reinforced-block
+family; 40 pairs carried of the jar's 521 reinforced blockstates, 481
+remaining; the tuff-family remainder is reinforced_tuff_brick_stairs,
+reinforced_tuff_bricks, reinforced_tuff_slab, reinforced_tuff_stairs). Tier
+deep, same conversion shape as the polished tuff stairs pair (copying facing,
+half, shape and waterlogged; the stairs waterlogged ruling settled in slice
+52); no renderer, block entity or hook kind expected.
+
+Gate first: inventory the jar reinforced_tuff_brick_stairs files (blockstate
+with its facing/half/shape variants, straight, inner and outer meshes, item
+model and loot with sha256s, zero builtin/entity, leaf parents resolving to
+the already-carried reinforced stair parents, and the 26.3
+minecraft:tuff_brick_stairs schema and state count re-derived at that gate,
+not assumed from this one). Stop with blocked(symbol) if a renderer is
+needed.
+
+In-game assertion that would prove it: place a
+minecraft:tuff_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true],
+convert with the carried reinforcer after closing any menu, and assert
+securitycraft:reinforced_tuff_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+from parsed ctl block; a new SELFTEST=tuff-brick-stairs must invert the
+waterlogged copy and end EXIT:1. Phase 62 (tuff brick slab), phase 61
+(polished tuff stairs), phase 60 (polished tuff slab), phase 59 (chiseled
+tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff
+cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54
+(tuff wall) and the earlier pairs must stay green in the same leg.

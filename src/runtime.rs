@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 39] = [
+    const PAIRS: [(&str, &str); 40] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1040,6 +1040,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "securitycraft:reinforced_polished_tuff_stairs",
             "minecraft:polished_tuff_stairs",
         ),
+        (
+            "securitycraft:reinforced_tuff_brick_slab",
+            "minecraft:tuff_brick_slab",
+        ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -1154,6 +1158,9 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
         "minecraft:oak_log" | "securitycraft:reinforced_oak_log" => &LOG_PROPERTIES,
         "minecraft:oak_slab" | "securitycraft:reinforced_oak_slab" => &SLAB_PROPERTIES,
         "minecraft:polished_tuff_slab" | "securitycraft:reinforced_polished_tuff_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:tuff_brick_slab" | "securitycraft:reinforced_tuff_brick_slab" => {
             &SLAB_PROPERTIES
         }
         "minecraft:oak_fence_gate" | "securitycraft:reinforced_oak_fence_gate" => {
@@ -3539,6 +3546,52 @@ mod tests {
         assert_eq!(
             converted_properties("securitycraft:reinforced_polished_tuff_stairs"),
             &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_tuff_brick_slab_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the tuff brick slab with
+        // its vanilla counterpart, as the jar's
+        // reinforced_tuff_brick_slab model chain shows.
+        assert_eq!(
+            converted_block("minecraft:tuff_brick_slab", true),
+            Some("securitycraft:reinforced_tuff_brick_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_tuff_brick_slab", false),
+            Some("minecraft:tuff_brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_tuff_brick_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:tuff_brick_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak and polished tuff slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:tuff_brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_tuff_brick_slab"
+            ),
+            "securitycraft:reinforced_tuff_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_tuff_brick_slab[type=double,waterlogged=false]",
+                "minecraft:tuff_brick_slab"
+            ),
+            "minecraft:tuff_brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_tuff_brick_slab",
+                "minecraft:tuff_brick_slab"
+            ),
+            "minecraft:tuff_brick_slab"
         );
     }
 }
