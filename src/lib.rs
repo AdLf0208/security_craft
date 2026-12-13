@@ -803,6 +803,8 @@ impl Hooks for Mod {
         r.item_part(crystal_quartz_stairs, ReinforcedItem);
         let cut_copper_stairs = r.item_key(support::REINFORCED_CUT_COPPER_STAIRS);
         r.item_part(cut_copper_stairs, ReinforcedItem);
+        let dark_oak_stairs = r.item_key(support::REINFORCED_DARK_OAK_STAIRS);
+        r.item_part(dark_oak_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
