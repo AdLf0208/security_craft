@@ -775,6 +775,8 @@ impl Hooks for Mod {
         r.item_part(tuff_bricks_cube, ReinforcedItem);
         let tuff_slab = r.item_key(support::REINFORCED_TUFF_SLAB);
         r.item_part(tuff_slab, ReinforcedItem);
+        let tuff_stairs = r.item_key(support::REINFORCED_TUFF_STAIRS);
+        r.item_part(tuff_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).

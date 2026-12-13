@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 43] = [
+    const PAIRS: [(&str, &str); 44] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1053,6 +1053,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "minecraft:tuff_bricks",
         ),
         ("securitycraft:reinforced_tuff_slab", "minecraft:tuff_slab"),
+        (
+            "securitycraft:reinforced_tuff_stairs",
+            "minecraft:tuff_stairs",
+        ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -1176,6 +1180,7 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
         "minecraft:tuff_brick_stairs" | "securitycraft:reinforced_tuff_brick_stairs" => {
             &CONVERTED_PROPERTIES
         }
+        "minecraft:tuff_stairs" | "securitycraft:reinforced_tuff_stairs" => &CONVERTED_PROPERTIES,
         "minecraft:oak_fence_gate" | "securitycraft:reinforced_oak_fence_gate" => {
             &FENCE_GATE_PROPERTIES
         }
@@ -3690,6 +3695,47 @@ mod tests {
         assert_eq!(
             converted_state("securitycraft:reinforced_tuff_slab", "minecraft:tuff_slab"),
             "minecraft:tuff_slab"
+        );
+    }
+
+    #[test]
+    fn a_tuff_stairs_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the tuff stairs
+        // with its vanilla counterpart.
+        assert_eq!(
+            converted_block("minecraft:tuff_stairs", true),
+            Some("securitycraft:reinforced_tuff_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_tuff_stairs", false),
+            Some("minecraft:tuff_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_tuff_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock; default
+        // north/bottom/straight/false), and 26.3's
+        // minecraft:tuff_stairs declares the same four (80
+        // states), so convertTo* copies all four.
+        assert_eq!(
+            converted_state(
+                "minecraft:tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_tuff_stairs"
+            ),
+            "securitycraft:reinforced_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_tuff_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:tuff_stairs"
+            ),
+            "minecraft:tuff_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_tuff_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
         );
     }
 
