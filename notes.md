@@ -14159,3 +14159,262 @@ phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58
 (chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command
 authorization), phase 55 (tuff cube), phase 54 (tuff wall) and the earlier
 pairs must stay green in the same leg.
+
+## Slice 69 — the crystal quartz stairs pair copying facing, half, shape and waterlogged — 0.2.69
+
+**Slice.** The verbatim Next slice of slice 68: the crystal quartz stairs pair
+(`reinforced_crystal_quartz_stairs` -> `securitycraft:crystal_quartz_stairs`), the next
+reinforced-block family member after the crimson stairs, gate-green at pin
+`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (mixins `e59da909` unchanged).
+Class content, tier deep; the delivered shape is one more conversion pair in the existing single
+pair table plus, new in this slice, the plain counterpart block it converts to — static jar meshes,
+the tool-gated item conversion the earlier pairs use, and the stairs property set — no new block
+entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The reinforced stairs' own id —
+blockstate, straight/inner/outer model, loot entry name and random_sequence, the lang line
+"Reinforced Crystal Quartz Stairs" and the crafting recipe producing it from reinforced crystal
+quartz blocks (`data/securitycraft/recipe/reinforced_crystal_quartz_stairs.json`, shaped B/BB/BBB
+from `securitycraft:reinforced_crystal_quartz_block` / `reinforced_crystal_quartz_pillar` /
+`reinforced_chiseled_crystal_quartz_block`) — is
+`securitycraft:reinforced_crystal_quartz_stairs`. Its blockstate has forty variants keyed on
+facing, half and shape (straight to the stairs mesh, inner shapes to the inner mesh, outer shapes
+to the outer mesh). That is the id this slice carries and converts to.
+
+**Gate first — COUNTERPART verdict: carry the counterpart here.** The question slice 68 left open
+is settled at this gate in favour of carrying it:
+[`crystalquartzstairs-inventory.log`](../../_shared/evidence/securitycraft/crystalquartzstairs-inventory.log)
+(gate script `crystalquartzstairs-gate.py` beside it) inventories both blocks byte-for-byte.
+The counterpart is the jar's own `securitycraft:crystal_quartz_stairs`, not a `minecraft:` block:
+its crafting recipe (`data/securitycraft/recipe/crystal_quartz_stairs.json`, B/BB/BBB from
+`securitycraft:crystal_quartz` / `crystal_quartz_pillar` / `chiseled_crystal_quartz`) and its
+stonecutting recipe (`crystal_quartz_stairs_from_crystal_quartz_stonecutting.json`, from
+`securitycraft:crystal_quartz`) both result in `securitycraft:crystal_quartz_stairs`, its loot
+entry names that id, and its lang line is "Crystal Quartz Stairs". It was not yet carried in this
+port (blockstate absent before this slice). Its meshes are static: straight/inner/outer models
+parent into the already-carried `reinforced_stairs` / `reinforced_inner_stairs` /
+`reinforced_outer_stairs` with vanilla `minecraft:block/quartz_block_top` /
+`minecraft:block/quartz_block_side` textures, its item model parents to its own block model, and
+the reinforced block's meshes and textures are identical in shape. Zero builtin/entity (0 hits in
+17 files scanned, including parents and the `reinforced_quartz_stairs` block model the reinforced
+item model parents to). The prepared 26.3 `model-states.json` (re-derived at this gate) declares
+`minecraft:quartz_stairs` with schema facing (east/north/south/west) by half (bottom/top) by shape
+(inner_left/inner_right/outer_left/outer_right/straight) by waterlogged (false/true), 80 states;
+that vanilla stairs template is the schema both carried blocks declare, so the counterpart block is
+carried as a plain content block on the `minecraft:quartz_stairs` template (hardness 0.8,
+explosion resistance 0.8, requires tool, from the prepared gameplay facts for quartz stairs).
+Verdict recorded in the gate log: **carry `securitycraft:crystal_quartz_stairs` here plus the
+reinforced pair** — no renderer, no missing parent, not blocked. The same inventory counts the
+jar's 521 reinforced blockstates: 55 carried before this slice, 466 remaining before, **465
+remaining after** (56 carried). The counterpart is not a `reinforced_*` blockstate, so it is not
+counted in the 521; this slice carries 56 of 521 reinforced blockstates plus the one plain
+counterpart base block.
+
+The ruling is already settled (slice 52): the jar blockstates' forty variants omit waterlogged
+because the meshes do not vary by it, and the artefact class `ReinforcedStairsBlock` declares its
+own `WATERLOGGED` alongside FACING, HALF and SHAPE, implements `SimpleWaterloggedBlock`, and its
+constructor registers the default state facing=north, half=bottom, shape=straight,
+waterlogged=false (re-derived at this gate: the class names WATERLOGGED, FACING, HALF, SHAPE and
+SimpleWaterloggedBlock). Upstream `convertTo*` copies every source property the target declares,
+and both targets here declare waterlogged via the quartz stairs template — so facing, half, shape
+and waterlogged are all copied, exactly as the earlier stairs pairs do. No renderer, no missing
+parent -> proceeded (no blocked symbol, and not blocked on the ruling).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to `src/runtime.rs` while the
+pair table still held fifty-five pairs and no crystal quartz stairs arm existed. Forwarded
+`cargo test --offline` `BUILD_LOCAL` unset
+([`crystalquartzstairs-red.log`](../../_shared/evidence/securitycraft/crystalquartzstairs-red.log)):
+178 passed / 2 failed, cargo exit 101 — pair map None vs the crystal quartz stairs, and converted
+state bare id vs the expected four-property copy.
+
+The pair table gained the fifty-sixth pair (grew to 56 entries) — the same single table the walls,
+cubes and earlier stairs ride; `converted_properties` selects the existing stairs set for both
+crystal quartz stairs ids; the reinforced item was bound in `Hooks::register` to the reinforced
+item part only (the crimson stairs precedent: conversion runs on the tool use, no block-scoped
+part; the plain counterpart item takes no part). 180 tests pass.
+
+**Authorization note (why phase 78 is unaffected by 0.2.47).** The harness calls the reinforcer
+in phase 78 as the owner (op) player through gameplay interact with the carried reinforcer item
+selected — the same path phases 24, 25, 27, 55, 57-77 use — not through the op-gated reinforcer
+harness commands. Phase 56's level-0 guest refusal therefore cannot block the conversion, and it
+stays green in the same leg (owner op path answers after the guest leaves).
+
+### What the slice adds
+
+- Pure rules (`runtime::converted_block`, `converted_properties`, `converted_state`): the
+  fifty-sixth conversion pair in both directions, copying facing, half, shape and waterlogged for
+  the stairs, between the two `securitycraft:` ids.
+- Carried content, reinforced: the jar's forty-variant blockstate, straight, inner and outer
+  meshes, item model (whose parent is the jar's `reinforced_quartz_stairs` block model, also
+  carried byte-for-byte so the parent resolves) and loot table byte-for-byte, a 26.3 item
+  definition, block declaration (quartz stairs template, hardness 0.8), lang line, creative-tab
+  and pickaxe-tag entries. No new texture and no new parent: the meshes use the vanilla quartz
+  textures through the carried reinforced stair parents.
+- Carried content, counterpart (the COUNTERPART carry): the jar's forty-variant
+  `crystal_quartz_stairs` blockstate, straight, inner and outer meshes, item model and loot table
+  byte-for-byte, a 26.3 item definition, block declaration (quartz stairs template, hardness 0.8,
+  explosion resistance 0.8, requires tool — the vanilla quartz stairs facts), lang line,
+  creative-tab and pickaxe-tag entries. It takes no tool part: it is placed and then converted by
+  the carried reinforcer exactly like a vanilla counterpart.
+- Glue: the new reinforced block item bound to the reinforced item part — nothing else; the tool
+  parts already bound convert both ids of the pair.
+- Harness: `tools/e2e.sh` phase 78 — place
+  `securitycraft:crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+  in phase 55's cell, close any menu, convert with the carried reinforcer (gameplay interact by
+  the owner), assert the reinforced id with all four properties copied from parsed ctl block;
+  `SELFTEST=crystal-quartz-stairs` inverts the waterlogged copy and ends EXIT:1.
+- Version: bumped to 0.2.69 (`horizon-mod.toml` and `Cargo.toml`).
+
+### Verification (pin 11cd443, 0.2.69)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with `CARGO_INCREMENTAL=0`; `BUILD_LOCAL`
+was left unset (forwarded) for test/lint/build and for check/fits (forwarded check and fits both
+exit 0 at this gate), and set only for the scoped local launcher step and the offscreen e2e legs
+the port's ladder requires, as in slices 49-68 (launcher/channel reason for the launcher step,
+offscreen-renderer reason for e2e). Logs in `../_shared/evidence/securitycraft/` (canonical e2e
+copies in `../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | jar blockstates/models/loot for both ids inventoried with sha256s, 0 builtin/entity in 17 files, parents reinforced_stairs/reinforced_inner_stairs/reinforced_outer_stairs already carried byte-identical, COUNTERPART verdict carry-it-here (counterpart recipes result in securitycraft:crystal_quartz_stairs), 26.3 quartz_stairs template facing by half by shape by waterlogged, 80 states, ReinforcedStairsBlock declares its own WATERLOGGED (crystalquartzstairs-inventory.log) |
+| Red | 178 passed / 2 failed, pair map and four-property copy (above) |
+| `cargo test --offline` | 180 passed, 0 failed (crystalquartzstairs-test.log, copied to sdk-test.log) |
+| `cargo fmt --check` + clippy -D warnings | exit 0, 0 warnings, first run (crystalquartzstairs-lint.log, copied to sdk-clippy.log) |
+| `cargo horizon-mod build` twice + sha compare | byte-identical, 2c4ab2fd both times (crystalquartzstairs-build1.log, build2.log) |
+| check + fits (forwarded lease, BUILD_LOCAL unset) | 0.2.69 native-mod format native-1/11cd443/e59da909 for 26.3, 11cd443 made for, CHECK_EXIT:0 FITS_EXIT:0 (crystalquartzstairs-check-fits-forwarded.log) |
+| verify-sdk-package | 1/1, package matches the tree, EXIT 0 (crystalquartzstairs-verify-sdk-package.log) |
+| check-recipe-types | securitycraft ok, EXIT 0 (crystalquartzstairs-check-recipe-types.log) |
+| Launcher build (local lease, BUILD_LOCAL=1) | compiling securitycraft (1 of 1), native-11cd443-9ea1d95cb119 built, EXIT 0 first attempt (crystalquartzstairs-launcher-build.log) |
+| In-game PASS (phases 1-78) | PASS + EXIT:0 (securitycraft-e2e/e2e-11cd443-crystalquartzstairs-default.log, copy in repin-11cd443/) |
+| SELFTEST=crystal-quartz-stairs | FAIL + EXIT:1 at phase 78 (securitycraft-e2e/e2e-11cd443-selftest-crystalquartzstairs.log, copy in repin-11cd443/) |
+
+Phase 78 quoted from the default leg:
+
+```
+counterpart crystal quartz stairs before: securitycraft:crystal_quartz_stairs / securitycraft:crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the crystal quartz stairs conversion: playing
+reinforcer on the counterpart crystal quartz stairs: {"block":{"block":"securitycraft:reinforced_crystal_quartz_stairs","loaded":true,"pos":[89,101,77],"state":"securitycraft:reinforced_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"},"block_before":"securitycraft:crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]","changed":true,"inventory_change":{"minecraft:oak_stairs":-1,"minecraft:stone":-1,"securitycraft:universal_block_reinforcer_lvl1":-1},"ok":true,"screen":"container"}
+crystal quartz stairs after the reinforcer: securitycraft:reinforced_crystal_quartz_stairs / securitycraft:reinforced_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-crystal-quartz-stairs: a placed counterpart securitycraft:crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_crystal_quartz_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green
+EXIT:0
+```
+
+The converted id and state are read from the parsed ctl block, and phase 77 (crimson stairs),
+phase 76 (cobblestone stairs), phase 75 (cobbled deepslate stairs), phase 74 (cherry stairs),
+phase 73 (brick stairs), phase 72 (blackstone stairs), phase 71 (birch stairs), phase 70 (bamboo
+stairs), phase 69 (bamboo mosaic stairs), phase 68 (andesite stairs), phase 67 (acacia stairs),
+phase 66 (tuff stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63 (tuff brick
+stairs), phase 62 (tuff brick slab), phase 61 (polished tuff stairs), phase 60 (polished tuff
+slab), phase 59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff
+cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54 (tuff wall) and every
+earlier phase stay green in the same leg. `SELFTEST=crystal-quartz-stairs` inverts the waterlogged
+copy and fails exactly there: expected waterlogged NOT to be copied, EXIT:1. No new screenshot leg
+for this pair: the claim is parsed ctl block state, stated explicitly; the leg's pre-existing
+phase-18 disguise screenshot assertion is unchanged and green in the same PASS leg. No screenshot
+was taken for phase 78.
+
+Recorded tidy (not a gameplay result). Both e2e legs completed this slice in-turn (default PASS +
+EXIT:0; selftest FAIL + EXIT:1 at its own phase-78 assertion) with long timeouts to the last EXIT
+line; no background timeout and no launcher-lock retry were needed this slice (the launcher build
+passed on its first attempt). The slot-wrapper captures are kept as
+`crystalquartzstairs-e2e-{default,selftest}-slot.log` and `crystalquartzstairs-launcher-build.log`.
+The stale duplicate truncated capture `repin-11cd443/e2e-default-slot.log` (byte-identical by
+sha256 `40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48` to
+`slot-default-capture-40.log`, 83,144 B, the same capture slices 23-68 recorded) was again present
+and broke the `securitycraft` form of `check-e2e-logs.py --strict`; it was renamed to
+`slot-default-capture-47.log` (out of the `e2e*.log` glob), following slices 23-68, after which
+that form is green. No canonical verdict log was touched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_crystal_quartz_stairs block/item -> securitycraft:crystal_quartz_stairs conversion | tested — phase 78 in game at 11cd443, inverted by SELFTEST=crystal-quartz-stairs |
+| facing, half, shape and waterlogged copied (non-default east/top/inner_left/true) | tested — phase 78, all four values read from parsed ctl block; unit tests a_crystal_quartz_stairs_pair_converts_both_ways and converting_a_crystal_quartz_stairs_copies_all_four_properties |
+| reverse conversion (reinforced crystal quartz stairs -> plain crystal quartz stairs) | unit test (above) |
+| counterpart securitycraft:crystal_quartz_stairs plain block carried here (blockstate, meshes, loot, template schema) | tested — phase 78 places it by setblock with its non-default state intact before conversion; gate log crystalquartzstairs-inventory.log |
+| carried jar meshes, parent chain and 26.3 80-state quartz template schema | tested — crystalquartzstairs-inventory.log |
+| op-gated reinforcer harness commands do not block the owner's gameplay conversion | tested — phase 56 guest refusal + owner reads, and phase 78 conversion via gameplay interact after closing any menu, green in the same leg |
+| phases 54-77 (tuff wall, tuff cube, command authorization, polished tuff cube, chiseled tuff cube, chiseled tuff bricks cube, polished tuff slab, polished tuff stairs, tuff brick slab, tuff brick stairs, tuff bricks cube, tuff slab, tuff stairs, acacia stairs, andesite stairs, bamboo mosaic stairs, bamboo stairs, birch stairs, blackstone stairs, brick stairs, cherry stairs, cobbled deepslate stairs, cobblestone stairs, crimson stairs) green in the same leg | tested — phases 1-78 green in the same leg at 11cd443 |
+| remaining reinforced family | not ported — 465 of the jar's 521 reinforced blockstates remain uncarried (56 carried), plus the counterpart carried here (not counted in the 521), and the other wood, stone, glass and copper families uncarried |
+
+Package. `securitycraft.hmod`, 0.2.69, 302,026 B, SHA-256
+`2c4ab2fd30f2adc980dea0a3288e8436ea8ba683127bd1c3fa2c8fe8a0784347`, 622
+entries, no packed Cargo.lock. Supersedes 0.2.68 (`3aa37866`, 295,908 B, 605
+entries): the bytes differ by the version string, this pair's sixteen new content entries
+(blockstate, straight/inner/outer meshes, item model, 26.3 item definition, block declaration and
+loot table for each of the two blocks) plus the jar `reinforced_quartz_stairs` block model the
+reinforced item model parents to, its conversion rule and glue, and the counterpart's lang,
+creative-tab and pickaxe entries.
+
+### Deviations recorded by this slice
+
+1. The jar recipes producing either crystal quartz stairs block are not carried, exactly as for
+   the other pairs: the crafting and stonecutting recipes cite ids (including the not-yet-carried
+   crystal quartz base blocks) the reinforcer supplies around instead. The jar loot tables (single
+   item, survives_explosion) are carried byte-for-byte for both blocks.
+2. The state rides the position-keyed stash, as in earlier slices: simple reinforced blocks have
+   no block entity, so upstream save-set-load-back is approximated by a stash that is not saved.
+3. Hardness 0.8: the reinforced block inherits the vanilla quartz stairs hardness (from the
+   prepared 26.3 gameplay facts) with the reinforced-family convention of iron-block sounds and
+   3.6e6 explosion resistance; the plain counterpart declares the vanilla quartz facts themselves
+   (hardness 0.8, explosion resistance 0.8, requires tool, template sounds).
+
+### Changelog (0.2.69)
+
+> The crystal quartz stairs pair is carried and proven in game at pin 11cd443: the jar
+> forty-variant blockstates, straight, inner and outer meshes, item models and loot tables for
+> both blocks byte-for-byte (zero builtin/entity, parents into the already-carried reinforced
+> stair parents), the counterpart settled at the gate — the jar's own
+> securitycraft:crystal_quartz_stairs, carried here as a plain block on the
+> minecraft:quartz_stairs template — a fifty-sixth conversion pair in the existing single pair
+> table copying facing, half, shape and waterlogged (the template declares facing by half by shape
+> by waterlogged, eighty states, and the artefact ReinforcedStairsBlock declares its own
+> WATERLOGGED), and the reinforced block item bound to the reinforced item part. Phase 78 converts
+> a placed
+> securitycraft:crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+> to securitycraft:reinforced_crystal_quartz_stairs with all four properties copied, read from
+> parsed ctl block via the owner's gameplay interact after closing any menu (the op-gated harness
+> commands of phase 56 are not used and stay green), inverted by
+> SELFTEST=crystal-quartz-stairs; phases 77, 76, 75, 74, 73, 72, 71, 70, 69, 68, 67, 66, 65, 64,
+> 63, 62, 61, 60, 59, 58, 57, 56, 55 and 54 and all earlier phases stay green in the same leg.
+> Version 0.2.69.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the cut copper stairs pair (`reinforced_cut_copper_stairs` ->
+`minecraft:cut_copper_stairs`), the next reinforced-block family member after the crystal quartz
+stairs, from the same gap line (the whole reinforced-block family; 56 pairs carried of the jar's
+521 reinforced blockstates, 465 remaining; the remaining stairs are the next group, cut copper next
+alphabetically among those not yet carried after crystal quartz, per this slice's gate inventory).
+Tier deep, same conversion shape as the stairs pairs (copying facing, half, shape and waterlogged);
+no renderer, block entity or hook kind expected.
+
+Gate first: inventory the jar reinforced_cut_copper_stairs files (blockstate with its
+facing/half/shape variants, straight, inner and outer meshes, item model and loot with sha256s,
+zero builtin/entity, leaf parents resolving to the already-carried reinforced stair parents, and
+the 26.3 minecraft:cut_copper_stairs schema and state count re-derived at that gate, not assumed
+from this one, settling whether waterlogged is copied from the artefact stairs class and the 26.3
+schema there). Stop with blocked(symbol) if a renderer is needed.
+
+Forwarded-first tightening applies as in this slice: BUILD_LOCAL unset for test/lint/build/check/
+fits first (keep forwarded unless a measured failure is logged); scoped local BUILD_LOCAL=1 only
+for the launcher step and the offscreen e2e, with the reason said (launcher lock exit 10: retry
+in-turn after sleep 45, slice66-68 precedent).
+
+In-game assertion that would prove it: place a
+`minecraft:cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, convert
+with the carried reinforcer after closing any menu, and assert
+`securitycraft:reinforced_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+from parsed ctl block; a new `SELFTEST=cut-copper-stairs` must invert the waterlogged copy and end
+EXIT:1 (phase 79). Phase 78 (crystal quartz stairs), phase 77 (crimson stairs), phase 76
+(cobblestone stairs), phase 75 (cobbled deepslate stairs), phase 74 (cherry stairs), phase 73
+(brick stairs), phase 72 (blackstone stairs), phase 71 (birch stairs), phase 70 (bamboo stairs),
+phase 69 (bamboo mosaic stairs), phase 68 (andesite stairs), phase 67 (acacia stairs), phase 66
+(tuff stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63 (tuff brick stairs),
+phase 62 (tuff brick slab), phase 61 (polished tuff stairs), phase 60 (polished tuff slab), phase
+59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff cube), phase
+56 (command authorization), phase 55 (tuff cube), phase 54 (tuff wall) and the earlier pairs must
+stay green in the same leg.

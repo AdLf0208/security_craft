@@ -799,6 +799,8 @@ impl Hooks for Mod {
         r.item_part(cobblestone_stairs, ReinforcedItem);
         let crimson_stairs = r.item_key(support::REINFORCED_CRIMSON_STAIRS);
         r.item_part(crimson_stairs, ReinforcedItem);
+        let crystal_quartz_stairs = r.item_key(support::REINFORCED_CRYSTAL_QUARTZ_STAIRS);
+        r.item_part(crystal_quartz_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).

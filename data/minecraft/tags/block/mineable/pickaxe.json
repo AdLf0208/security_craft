@@ -62,6 +62,8 @@
     "securitycraft:reinforced_cherry_stairs",
     "securitycraft:reinforced_cobbled_deepslate_stairs",
     "securitycraft:reinforced_cobblestone_stairs",
-    "securitycraft:reinforced_crimson_stairs"
+    "securitycraft:reinforced_crimson_stairs",
+    "securitycraft:crystal_quartz_stairs",
+    "securitycraft:reinforced_crystal_quartz_stairs"
   ]
 }
