@@ -12411,3 +12411,253 @@ phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58
 (chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command
 authorization), phase 55 (tuff cube), phase 54 (tuff wall) and the earlier
 pairs must stay green in the same leg.
+
+## Slice 62 — the birch stairs pair copying facing, half, shape and waterlogged — 0.2.62
+
+**Slice.** The verbatim Next slice of slice 61: the birch stairs pair
+(`reinforced_birch_stairs` -> `minecraft:birch_stairs`), the next
+reinforced-block family member after the bamboo stairs, gate-green at pin
+`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` (mixins `e59da909` unchanged).
+Class content, tier deep; the delivered shape is unchanged (one more conversion
+pair in the existing single pair table, static jar meshes, the tool-gated item
+conversion the earlier pairs use, and the stairs property set) — no new block
+entity, renderer, hook kind or re-tiering.
+
+**Id proved from the jar (no correction needed).** The stairs' own id —
+blockstate, straight/inner/outer model, item model and loot filenames, the loot
+entry name and random_sequence, the lang line "Reinforced Birch Stairs"
+and the crafting recipe producing it from reinforced birch planks
+— is `securitycraft:reinforced_birch_stairs`. Its blockstate has forty
+variants keyed on facing, half and shape (straight to the stairs mesh, inner
+shapes to the inner mesh, outer shapes to the outer mesh). That is the id this
+slice carries and converts to and from `minecraft:birch_stairs`.
+
+**Gate first — no renderer gap, and the waterlogged ruling settled.**
+[`birchstairs-inventory.log`](../../_shared/evidence/securitycraft/birchstairs-inventory.log):
+the jar's blockstate, three meshes, item model and loot table inventoried
+byte-for-byte (sha256s recorded: blockstate `c2917cbe`, straight model
+`c0539e56`, inner model `75ff93f9`, outer model `d629db4a`, item model
+`2a7cb0a9`, loot `adfa6f29`, jar sha256 `75ac9e73`); zero builtin/entity (0 hits in 10 files scanned,
+including the parents); the leaf parents into the already-carried reinforced
+stair parents (`reinforced_stairs`, `reinforced_inner_stairs` and
+`reinforced_outer_stairs`, all byte-identical to the jar, sha256 `b4afc200`,
+`9bc1da66` and `a35175a7`, ending at vanilla `block/block`); texture
+`minecraft:block/birch_planks`, no new texture or template; the prepared 26.3
+`model-states.json` (re-derived at this gate, not assumed from the bamboo
+stairs) declares `minecraft:birch_stairs` with schema facing
+(east/north/south/west) by half (bottom/top) by shape
+(inner_left/inner_right/outer_left/outer_right/straight) by waterlogged
+(false/true), 80 states.
+
+The ruling is already settled (slice 52): the jar blockstate's forty variants
+omit waterlogged because the meshes do not vary by it, and the artefact class
+`ReinforcedStairsBlock` declares its own `WATERLOGGED` alongside FACING, HALF
+and SHAPE, implements `SimpleWaterloggedBlock`, and its constructor registers
+the default state facing=north, half=bottom, shape=straight,
+waterlogged=false (re-derived at this gate: the class names WATERLOGGED,
+FACING, HALF, SHAPE and SimpleWaterloggedBlock). Upstream `convertTo*` copies
+every source property the target declares, and the target declares
+waterlogged — so facing, half, shape and waterlogged are all copied, exactly
+as the oak, polished tuff, tuff brick, tuff, acacia, andesite, bamboo mosaic
+and bamboo stairs pairs do. No renderer, no missing parent
+-> proceeded (no blocked symbol, and not blocked on the ruling). The same
+inventory counts the jar's 521 reinforced blockstates: 48 carried before this
+slice, 473 remaining before, **472 remaining after** (49 carried).
+
+**Red proof (TDD, before the rule existed).** Two tests were added to
+`src/runtime.rs` while the pair table still held forty-eight pairs and the stairs
+set covered only the oak, polished tuff, tuff brick, tuff, acacia, andesite, bamboo mosaic
+and bamboo stairs. Forwarded `cargo test --offline` `BUILD_LOCAL` unset
+([`birchstairs-red.log`](../../_shared/evidence/securitycraft/birchstairs-red.log)):
+164 passed / 2 failed, cargo exit 101 — pair map None vs the birch stairs, and
+converted state bare id vs the expected four-property copy.
+
+The pair table gained the forty-ninth pair (grew to 49 entries) — the same
+single table the walls, cubes, oak stairs, oak slab and polished tuff pairs
+ride; `converted_properties` selects the existing stairs set for both birch
+stairs ids; the item was bound in `Hooks::register` to the reinforced
+item part only (the bamboo stairs precedent: conversion runs on the
+tool use, no block-scoped part). 166 tests pass.
+
+**Authorization note (why phase 71 is unaffected by 0.2.47).** The harness
+calls the reinforcer in phase 71 as the owner (op) player through gameplay
+interact with the carried reinforcer item selected — the same path phases
+24, 25, 27, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69 and 70 use — not through the op-gated reinforcer
+harness commands. Phase 56's level-0 guest refusal therefore cannot block
+the conversion, and it stays green in the same leg (owner op path answers
+after the guest leaves).
+
+### What the slice adds
+
+- Pure rules (`runtime::converted_block`, `converted_properties`,
+  `converted_state`): the forty-ninth conversion pair in both directions,
+  copying facing, half, shape and waterlogged for the stairs.
+- Carried content: the jar's forty-variant blockstate, straight, inner and
+  outer meshes and item model byte-for-byte, a 26.3 item definition, block
+  declaration (birch stairs template, hardness 2.0), single-item loot
+  table (see deviation 1), lang line, creative-tab and pickaxe-tag entries.
+  No new texture and no new parent: the meshes use the vanilla birch planks
+  texture through the carried reinforced stair parents.
+- Glue: the new block item bound to the reinforced item part — nothing else;
+  the tool parts already bound convert it.
+- Harness: `tools/e2e.sh` phase 71 — place
+  `minecraft:birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+  in phase 55's cell, close any menu, convert with the carried reinforcer
+  (gameplay interact by the owner), assert the reinforced id with all four
+  properties copied from parsed ctl block; `SELFTEST=birch-stairs`
+  inverts the waterlogged copy and ends EXIT:1.
+- Version: bumped to 0.2.62 (`horizon-mod.toml` and `Cargo.toml`).
+
+### Verification (pin 11cd443, 0.2.62)
+
+Every Rust step ran through `ports/tools/build-slot.sh` with
+`CARGO_INCREMENTAL=0`; `BUILD_LOCAL` was left unset (forwarded) for
+test/lint/build and for check/fits (forwarded check and fits both exit 0 at
+this gate), and set only for the scoped local launcher step and the offscreen
+e2e legs the port's ladder requires, as in slices 49-61 (launcher/channel
+reason for the launcher step, offscreen-renderer reason for e2e). Logs in
+`../_shared/evidence/securitycraft/` (canonical e2e copies in
+`../_shared/evidence/securitycraft-e2e/` and `repin-11cd443/`).
+
+| Check | Result |
+|---|---|
+| Inventory gate | jar blockstate/models/loot inventoried with sha256s, 0 builtin/entity in 10 files, parents reinforced_stairs/reinforced_inner_stairs/reinforced_outer_stairs already carried byte-identical, 26.3 birch_stairs facing by half by shape by waterlogged, 80 states, ReinforcedStairsBlock declares its own WATERLOGGED (birchstairs-inventory.log) |
+| Red | 164 passed / 2 failed, pair map and four-property copy (above) |
+| `cargo test --offline` | 166 passed, 0 failed (birchstairs-test.log, copied to sdk-test.log) |
+| `cargo fmt --check` + clippy -D warnings | first lint run failed only on rustfmt wanting the birch arm on one line; applied that single-line form and re-ran exit 0, 0 warnings (birchstairs-lint.log, copied to sdk-clippy.log) |
+| `cargo horizon-mod build` twice + sha compare | byte-identical, 0549f746 both times (birchstairs-build1.log, build2.log) |
+| check + fits (forwarded lease, BUILD_LOCAL unset) | 0.2.62 native-mod format native-1/11cd443/e59da909 for 26.3, 11cd443 made for, CHECK_EXIT:0 FITS_EXIT:0 (birchstairs-check-fits-forwarded.log) |
+| verify-sdk-package | 1/1, package matches the tree, EXIT 0 (birchstairs-verify-sdk-package.log, re-run after this notes edit, still 1/1) |
+| check-recipe-types | securitycraft ok, EXIT 0 (birchstairs-check-recipe-types.log) |
+| Launcher build (local lease, BUILD_LOCAL=1) | compiling securitycraft (1 of 1), native-11cd443-9483f853d95e built, EXIT 0 (birchstairs-launcher-build.log) |
+| In-game PASS (phases 1-71) | PASS + EXIT:0 (securitycraft-e2e/e2e-11cd443-birchstairs-default.log, copy in repin-11cd443/) |
+| SELFTEST=birch-stairs | FAIL + EXIT:1 at phase 71 (securitycraft-e2e/e2e-11cd443-selftest-birchstairs.log, copy in repin-11cd443/) |
+
+Phase 71 quoted from the default leg:
+
+```
+vanilla birch stairs before: minecraft:birch_stairs / minecraft:birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the birch stairs conversion: playing
+reinforcer on the vanilla birch stairs: {"block":{"block":"securitycraft:reinforced_birch_stairs","loaded":true,"pos":[89,101,77],"state":"securitycraft:reinforced_birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"},"block_before":"minecraft:birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]","changed":true,"inventory_change":{},"ok":true,"screen":"container"}
+birch stairs after the reinforcer: securitycraft:reinforced_birch_stairs / securitycraft:reinforced_birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-birch-stairs: a placed vanilla minecraft:birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_birch_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green
+EXIT:0
+```
+
+The converted id and state are read from the parsed ctl block, and phase 70
+(bamboo stairs), phase 69 (bamboo mosaic stairs), phase 68 (andesite stairs), phase 67 (acacia stairs), phase 66 (tuff stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63 (tuff brick stairs), phase 62 (tuff brick slab), phase 61 (polished tuff stairs), phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58 (chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command authorization), phase 55 (tuff cube), phase 54 (tuff wall) and every
+earlier phase stay green in the same leg. `SELFTEST=birch-stairs` inverts
+the waterlogged copy and fails exactly there: expected waterlogged NOT to
+be copied, EXIT:1. No new screenshot leg for this pair: the claim is parsed
+ctl block state, stated explicitly; the leg's pre-existing phase-18
+disguise screenshot assertion is unchanged and green in the same PASS leg.
+No screenshot was taken for phase 71.
+
+Recorded tidies (not gameplay results). The launcher build's first slot call
+exceeded the 120 s tool timeout while running and was moved to the harness
+background; it was not duplicated, and this slice was completed only after
+its EXIT:0 line. Both e2e legs then completed in-turn (default phases 1-71
+PASS + EXIT:0; selftest failed at its own phase-71 assertion, EXIT:1). The
+slot-wrapper captures are kept as `birchstairs-e2e-{default,selftest}-slot.log`
+and `birchstairs-launcher-build.log`. The stale duplicate truncated capture
+`repin-11cd443/e2e-default-slot.log` (byte-identical by sha256
+`40019c0469f0dbb0a0bba57e9e509cba0f6e92fdce7eab7dd5dd8e8713a6ec48`
+to `slot-default-capture-39.log`, 83,144 B, dated before this slice) was again
+present and broke the `securitycraft` form of `check-e2e-logs.py --strict`;
+it was renamed to `slot-default-capture-40.log` (out of the `e2e*.log` glob),
+following slices 23-61, after which that form is green.
+No canonical verdict log was touched.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_birch_stairs block/item -> minecraft:birch_stairs conversion | tested — phase 71 in game at 11cd443, inverted by SELFTEST=birch-stairs |
+| facing, half, shape and waterlogged copied (non-default east/top/inner_left/true) | tested — phase 71, all four values read from parsed ctl block; unit tests a_birch_stairs_pair_converts_both_ways and converting_a_birch_stairs_copies_all_four_properties |
+| reverse conversion (reinforced birch stairs -> vanilla stairs) | unit test (above) |
+| carried jar meshes, parent chain and 26.3 80-state schema | tested — birchstairs-inventory.log |
+| op-gated reinforcer harness commands do not block the owner's gameplay conversion | tested — phase 56 guest refusal + owner reads, and phase 71 conversion via gameplay interact after closing any menu, green in the same leg |
+| phases 54-70 (tuff wall, tuff cube, command authorization, polished tuff cube, chiseled tuff cube, chiseled tuff bricks cube, polished tuff slab, polished tuff stairs, tuff brick slab, tuff brick stairs, tuff bricks cube, tuff slab, tuff stairs, acacia stairs, andesite stairs, bamboo mosaic stairs, bamboo stairs) green in the same leg | tested — phases 1-71 green in the same leg at 11cd443 |
+| remaining reinforced family | not ported — 472 of the jar's 521 reinforced blockstates remain uncarried (49 carried), and the other wood, stone, glass and copper families uncarried |
+
+Package. `securitycraft.hmod`, 0.2.62, 278,358 B, SHA-256
+`0549f74661b92a0f7d30681f8663bc730f52629a410e6fff455edaad58336f28`, 557
+entries, no packed Cargo.lock. Supersedes 0.2.61 (`38b40b4f`, 275,509 B, 549
+entries): the bytes differ by the version string and this pair's eight
+new content entries (blockstate, straight/inner/outer meshes, item model,
+26.3 item definition, block declaration and loot table) plus its conversion
+rule and glue.
+
+### Deviations recorded by this slice
+
+1. The jar recipe producing reinforced_birch_stairs is not carried,
+   exactly as for the other pairs: the crafting recipe from
+   reinforced birch planks cites it; the reinforcer supplies the converted blocks
+   instead. The jar loot table (single item, survives_explosion) is carried
+   byte-for-byte.
+2. The state rides the position-keyed stash, as in earlier slices: simple
+   reinforced blocks have no block entity, so upstream save-set-load-back is
+   approximated by a stash that is not saved.
+3. Hardness 2.0, iron-block sounds: the port's reinforced-family convention
+   (inherited vanilla birch stairs hardness, from the prepared 26.3
+   gameplay facts; the stable sound group used for every reinforced pair).
+
+### Changelog (0.2.62)
+
+> The birch stairs pair is carried and proven in game at pin 11cd443:
+> the jar forty-variant blockstate, straight, inner and outer meshes and item
+> model byte-for-byte (zero builtin/entity, parents into the already-carried
+> reinforced stair parents), a forty-ninth conversion pair in the existing
+> single pair table copying facing, half, shape and waterlogged (26.3
+> minecraft:birch_stairs declares facing by half by shape by
+> waterlogged, eighty states, and the artefact ReinforcedStairsBlock declares
+> its own WATERLOGGED), and the block item bound to the reinforced item part.
+> Phase 71 converts a placed
+> minecraft:birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+> to securitycraft:reinforced_birch_stairs with all four properties
+> copied, read from parsed ctl block via the owner's gameplay interact after
+> closing any menu (the op-gated harness commands of phase 56 are not used
+> and stay green), inverted by SELFTEST=birch-stairs; phases 70, 69, 68, 67, 66, 65, 64, 63, 62, 61,
+> 60, 59, 58, 57, 56, 55 and 54 and all earlier phases stay green in the same
+> leg. Version 0.2.62.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the blackstone stairs pair (`reinforced_blackstone_stairs` ->
+`minecraft:blackstone_stairs`), the next reinforced-block family member after the
+birch stairs, from the same gap line (the whole reinforced-block family; 49
+pairs carried of the jar's 521 reinforced blockstates, 472 remaining; the
+remaining stairs are the next group, blackstone first alphabetically among
+those not yet carried).
+Tier deep, same conversion shape as the stairs pairs (copying facing, half,
+shape and waterlogged); no renderer, block entity or hook kind expected.
+
+Gate first: inventory the jar reinforced_blackstone_stairs files (blockstate with
+its facing/half/shape variants, straight, inner and outer meshes, item
+model and loot with sha256s, zero builtin/entity, leaf parents resolving to
+the already-carried reinforced stair parents, and the 26.3
+minecraft:blackstone_stairs schema and state count
+re-derived at that gate, not
+assumed from this one, settling whether waterlogged is copied from the
+artefact stairs class and the 26.3 schema there). Stop with
+blocked(symbol) if a renderer is needed.
+
+Forwarded-first tightening applies as in this slice: BUILD_LOCAL unset for
+test/lint/build/check/fits first (keep forwarded unless a measured failure is logged);
+scoped local BUILD_LOCAL=1 only for the launcher step and the offscreen e2e, with the
+reason said.
+
+In-game assertion that would prove it: place a
+minecraft:blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true],
+convert with the carried reinforcer after closing any menu, and assert
+securitycraft:reinforced_blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+from parsed ctl block; a new SELFTEST=blackstone-stairs must invert the
+waterlogged copy and end EXIT:1 (phase 72). Phase 71 (birch stairs), phase 70 (bamboo stairs), phase 69 (bamboo mosaic stairs), phase 68 (andesite stairs), phase 67 (acacia
+stairs), phase 66 (tuff stairs), phase 65 (tuff slab), phase 64 (tuff bricks cube), phase 63 (tuff
+brick stairs), phase 62 (tuff brick slab), phase 61 (polished tuff stairs),
+phase 60 (polished tuff slab), phase 59 (chiseled tuff bricks cube), phase 58
+(chiseled tuff cube), phase 57 (polished tuff cube), phase 56 (command
+authorization), phase 55 (tuff cube), phase 54 (tuff wall) and the earlier
+pairs must stay green in the same leg.
