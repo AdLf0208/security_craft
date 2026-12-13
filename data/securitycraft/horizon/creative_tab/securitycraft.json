@@ -54,6 +54,7 @@
     "securitycraft:reinforced_chiseled_tuff_bricks",
     "securitycraft:reinforced_polished_tuff_slab",
     "securitycraft:reinforced_polished_tuff_stairs",
-    "securitycraft:reinforced_tuff_brick_slab"
+    "securitycraft:reinforced_tuff_brick_slab",
+    "securitycraft:reinforced_tuff_brick_stairs"
   ]
 }
