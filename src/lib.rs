@@ -795,6 +795,8 @@ impl Hooks for Mod {
         r.item_part(cherry_stairs, ReinforcedItem);
         let cobbled_deepslate_stairs = r.item_key(support::REINFORCED_COBBLED_DEEPSLATE_STAIRS);
         r.item_part(cobbled_deepslate_stairs, ReinforcedItem);
+        let cobblestone_stairs = r.item_key(support::REINFORCED_COBBLESTONE_STAIRS);
+        r.item_part(cobblestone_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
