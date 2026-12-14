@@ -16866,3 +16866,110 @@ Assertion (phase 91): place `minecraft:mossy_stone_brick_stairs[facing=east,half
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_mossy_stone_brick_stairs[…same four…]` parsed ctl block;
 `SELFTEST=mossy-stone-brick-stairs` inverts waterlogged EXIT:1; phases 90/89/88/87/86/85-54 green same leg.
+
+## Slice 82 — the mossy stone brick stairs pair copying facing, half, shape and waterlogged — 0.2.82
+
+**Slice.** Slice 81's Next slice: the mossy stone brick stairs pair
+(`reinforced_mossy_stone_brick_stairs` -> `minecraft:mossy_stone_brick_stairs`), gate-green at pin
+`7ec3f5b`. Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`mossystonebrickstairs-inventory.log`](../../_shared/evidence/securitycraft/mossystonebrickstairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `c2b3283783d70882887ee719bc3d87671a79b5031567fe4312d4884fb114d64f`, straight
+`0dd6b4b8acb2085e506414b6a8887fe0834de25c750b12b548ec6d32a38c4355`, inner
+`77c00ff6a90ba30ef5bb8c54f00c0b62c5371b8ae23608f6aef1e9324aa31fe9`, outer
+`5ba7446aa05e2d82187e224712204f62f135ae6d72ecd1f51ffe24140a20666a`, item model
+`13721e6329fa077fa1fd8104bfe84f8943660784547cf3644b152cbe288852d2`, loot
+`f0de5b2d8eb10ac76bbe100108ddd8372446704718cfae9913d3b8b4d9ff351d`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/mossy_stone_bricks`; no jar-own `securitycraft:mossy_stone_brick_stairs` (lang
+None; recipes result in the reinforced id from `securitycraft:reinforced_mossy_stone_bricks`) ->
+vanilla `minecraft:mossy_stone_brick_stairs`; 26.3 schema facing by half by shape by waterlogged,
+**80 states**; vanilla hardness 1.5, requires tool; `ReinforcedStairsBlock` declares its own
+WATERLOGGED -> copy all four. 68 carried before, **452 remaining after** (69 carried).
+
+**Red.** Two tests against the 68-pair table, forwarded: 204 passed / 2 failed, exit 101
+(`mossystonebrickstairs-red.log`). **Green:** PAIRS 68 -> 69, `converted_properties` mossy stone
+brick arm, item bound (`ReinforcedItem`), eight content entries (jar files byte-identical, shas =
+gate; 26.3 item definition; block declaration on `minecraft:mossy_stone_brick_stairs` at hardness
+1.5), lang/creative-tab/pickaxe-tag entries, harness phase 91, bump 0.2.82 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.82)
+
+Queue checked before placement (5/5 running, 7–11 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH); launcher forwarded exit 127 fresh, then
+scoped-local override legs (per exact step+leg licensing: the SELFTEST leg's forwarded attempt is
+logged separately below).
+
+| Check | Result |
+|---|---|
+| Red | 204 passed / 2 failed, exit 101 (`mossystonebrickstairs-red.log`) |
+| `cargo test --offline` | **206 passed** forwarded (`mossystonebrickstairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`mossystonebrickstairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **340,970 B, sha256 `588a8e54058887d74223359c0747a94265dadfcf3c0f18686a2a1cd78bd85497`**, 726 entries (`mossystonebrickstairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.82 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`mossystonebrickstairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (override) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-396a99baa583 built`, 0.2.82, EXIT 0 (`mossystonebrickstairs-launcher-build.log`) |
+| In-game phases 1-91 | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-mossystonebrickstairs-default.log`): phase 91 parsed exact (below), phases 90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=mossy-stone-brick-stairs` | **FAIL + EXIT:1** at phase 91 (`securitycraft-e2e/e2e-7ec3f5b-selftest-mossystonebrickstairs.log`); forwarded attempt for this exact leg logged exit 1 first (`mossystonebrickstairs-selftest-forwarded.log`), then scoped-local override |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **227/227 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 91 quoted from the default leg:
+
+```
+vanilla mossy stone brick stairs before: minecraft:mossy_stone_brick_stairs / minecraft:mossy_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the mossy stone brick stairs conversion: playing
+mossy stone brick stairs after the reinforcer: securitycraft:reinforced_mossy_stone_brick_stairs / securitycraft:reinforced_mossy_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-mossy-stone-brick-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_mossy_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 91: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-61.log`.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_mossy_stone_brick_stairs -> minecraft:mossy_stone_brick_stairs conversion | tested — phase 91 in game at 7ec3f5b, inverted by SELFTEST=mossy-stone-brick-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 91 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-90 same leg | tested — phases 1-91 green at 7ec3f5b |
+| remaining reinforced family | not ported — 452 of 521 remain (69 carried) |
+
+Package: `securitycraft.hmod` 0.2.82, 340,970 B, SHA-256
+`588a8e54058887d74223359c0747a94265dadfcf3c0f18686a2a1cd78bd85497`, 726 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.82)
+
+> The mossy stone brick stairs pair is carried and proven in game at pin 7ec3f5b: the jar forty-variant
+> blockstate, straight, inner and outer meshes and item model byte-for-byte (zero builtin/entity,
+> parents into the carried reinforced stair parents), a sixty-ninth conversion pair copying facing,
+> half, shape and waterlogged (26.3 minecraft:mossy_stone_brick_stairs declares facing by half by shape by
+> waterlogged, eighty states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block
+> item bound to the reinforced item part. Phase 91 converts a placed
+> minecraft:mossy_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_mossy_stone_brick_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=mossy-stone-brick-stairs; phases 90, 89, 88, 87, 86,
+> 85-54 and all earlier phases stay green in the same leg. Version 0.2.82.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **mud brick stairs pair** (`reinforced_mud_brick_stairs` ->
+`minecraft:mud_brick_stairs`), next after mossy stone brick (69/521 carried, 452 remaining; this
+slice's gate inventory lists it first among remaining stairs). Tier deep, same four-property
+shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into carried stair
+parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3 schema/count
+re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer needed. Launcher
+override until calls-aware release; forwarded attempt logged first per exact step+leg,
+queue-check per step.
+
+Assertion (phase 92): place `minecraft:mud_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_mud_brick_stairs[…same four…]` parsed ctl block;
+`SELFTEST=mud-brick-stairs` inverts waterlogged EXIT:1; phases 91/90/89/88/87/86/85-54 green same leg.
