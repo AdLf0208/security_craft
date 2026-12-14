@@ -815,6 +815,10 @@ impl Hooks for Mod {
         r.item_part(diorite_stairs, ReinforcedItem);
         let end_stone_brick_stairs = r.item_key(support::REINFORCED_END_STONE_BRICK_STAIRS);
         r.item_part(end_stone_brick_stairs, ReinforcedItem);
+        let exposed_cut_copper_stairs = r.item_key(support::REINFORCED_EXPOSED_CUT_COPPER_STAIRS);
+        r.item_part(exposed_cut_copper_stairs, ReinforcedItem);
+        let granite_stairs = r.item_key(support::REINFORCED_GRANITE_STAIRS);
+        r.item_part(granite_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).

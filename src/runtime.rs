@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 63] = [
+    const PAIRS: [(&str, &str); 65] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1133,6 +1133,14 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "securitycraft:reinforced_end_stone_brick_stairs",
             "minecraft:end_stone_brick_stairs",
         ),
+        (
+            "securitycraft:reinforced_exposed_cut_copper_stairs",
+            "minecraft:exposed_cut_copper_stairs",
+        ),
+        (
+            "securitycraft:reinforced_granite_stairs",
+            "minecraft:granite_stairs",
+        ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -1306,6 +1314,11 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
             &CONVERTED_PROPERTIES
         }
         "minecraft:end_stone_brick_stairs" | "securitycraft:reinforced_end_stone_brick_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:exposed_cut_copper_stairs"
+        | "securitycraft:reinforced_exposed_cut_copper_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:granite_stairs" | "securitycraft:reinforced_granite_stairs" => {
             &CONVERTED_PROPERTIES
         }
         "minecraft:oak_fence_gate" | "securitycraft:reinforced_oak_fence_gate" => {
@@ -4567,6 +4580,80 @@ mod tests {
         );
         assert_eq!(
             converted_properties("securitycraft:reinforced_end_stone_brick_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn an_exposed_cut_copper_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:exposed_cut_copper_stairs", true),
+            Some("securitycraft:reinforced_exposed_cut_copper_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_exposed_cut_copper_stairs", false),
+            Some("minecraft:exposed_cut_copper_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_an_exposed_cut_copper_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:exposed_cut_copper_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:exposed_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_exposed_cut_copper_stairs"
+            ),
+            "securitycraft:reinforced_exposed_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_exposed_cut_copper_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:exposed_cut_copper_stairs"
+            ),
+            "minecraft:exposed_cut_copper_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_exposed_cut_copper_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_granite_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:granite_stairs", true),
+            Some("securitycraft:reinforced_granite_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_granite_stairs", false),
+            Some("minecraft:granite_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_granite_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:granite_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_granite_stairs"
+            ),
+            "securitycraft:reinforced_granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_granite_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:granite_stairs"
+            ),
+            "minecraft:granite_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_granite_stairs"),
             &["facing", "half", "shape", "waterlogged"][..]
         );
     }
