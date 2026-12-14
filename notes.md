@@ -16534,3 +16534,123 @@ the carried reinforcer after closing any menu, and assert
 from parsed ctl block; a new `SELFTEST=jungle-stairs` must invert the waterlogged copy and end
 EXIT:1. Phase 87 (granite stairs), phase 86 (exposed cut copper stairs) and phases 85-54 must stay
 green in the same leg.
+
+## Slice 79 — the jungle stairs pair copying facing, half, shape and waterlogged — 0.2.79
+
+**Slice.** Slice 78's Next slice, dispatched with the launcher precondition already met (slice 78
+proof addendum: phases 86+87 green on 0.2.78 via the pin-built launcher override, PR #2160), so no
+re-run of the precondition was needed. Class content, tier deep, pin
+`7ec3f5b46c2cd06bff377e8080bffef3e7edff19` (mixins `e59da909` unchanged), version **0.2.79**.
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`junglestairs-inventory.log`](../../_shared/evidence/securitycraft/junglestairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `515f56470b06c8c7fe0217d6079a6f2bed2b4993eeb07cf082c20dd9e1d377c2`, straight
+`fcee039d5889aaff7f32d4329525cbea10a68e3560d4a64040ac1459a1a7d8ae`, inner
+`404bef97519bd8b7061a0bfc24d6f01f95dcf8bceb7de28338d4a96a17395993`, outer
+`b25621bc603caba93d3a9688d4e92d4b483b473b672337a3dd21fb0cfdf39d56`, item model
+`4f157237b540778c0727cad5944b3bb0e438dfefe2960bc8777497b3e186f5e4`, loot
+`a9a27c8be8bef80e32d5d979990643693834542f2dc27eeab17db3730a4e736c`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/jungle_planks`; no jar-own `securitycraft:jungle_stairs` (lang None; recipes
+result in the reinforced id from `securitycraft:reinforced_jungle`) -> vanilla
+`minecraft:jungle_stairs`; 26.3 schema facing by half by shape by waterlogged, **80 states**;
+vanilla hardness 2.0 (requires_tool false in the facts; the declaration follows the reinforced-pair
+convention of requires_tool true, as the oak pair does); `ReinforcedStairsBlock` declares its own
+WATERLOGGED -> copy all four. 65 carried before, **455 remaining after** (66 carried).
+
+**Red.** Two tests against the 65-pair table, forwarded: 198 passed / 2 failed, exit 101
+(`junglestairs-red.log`). **Green:** PAIRS 65 -> 66, `converted_properties` jungle arm, item bound
+(`ReinforcedItem`), eight content entries (jar files byte-for-byte, 26.3 item definition, block
+declaration on `minecraft:jungle_stairs` at hardness 2.0), lang/creative-tab/pickaxe-tag entries,
+harness phase 88 (`SELFTEST=jungle-stairs` inverts waterlogged), bump 0.2.79 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.79)
+
+Queue checked before placement throughout (5/5 running, 12–13 waiting; no securitycraft orphan at
+boot). Compile steps forwarded first (BUILD_LOCAL unset, bare cargo via PATH); launcher forwarded
+attempt exit 127 fresh, then scoped-local override legs (proven slice-78 pattern).
+
+| Check | Result |
+|---|---|
+| `cargo test --offline` | **200 passed** forwarded (`junglestairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`junglestairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **331,948 B, sha256 `5886c72f3284330362c4498a1e5efdec7c46c88c4e376fb98cb0a99137bd7c68`**, 702 entries (`junglestairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.79 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`junglestairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (override, scoped-local) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-750095fcdb72 built`, 0.2.79, EXIT 0 (`junglestairs-launcher-build.log`; forwarded attempt exit 127 `junglestairs-launcher-forwarded.log`) |
+| In-game phases 1-88 | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-junglestairs-default.log`): phase 88 parsed exact (below), phases 87 granite, 86 exposed cut copper, 85-54 and phase 56 `/me` witness green same leg |
+| `SELFTEST=jungle-stairs` | **FAIL + EXIT:1** at phase 88 (`securitycraft-e2e/e2e-7ec3f5b-selftest-junglestairs.log`) |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **221/221 exit 0** incl. the two new 7ec3f5b logs (`junglestairs-e2e-gate-*.log`); skills PASS |
+
+Phase 88 quoted from the default leg:
+
+```
+vanilla jungle stairs before: minecraft:jungle_stairs / minecraft:jungle_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the jungle stairs conversion: playing
+jungle stairs after the reinforcer: securitycraft:reinforced_jungle_stairs / securitycraft:reinforced_jungle_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-jungle-stairs: ... (full line in log)
+EXIT:0
+```
+
+No screenshot for phase 88: the claim is parsed ctl block state, stated explicitly; phase 18's
+screenshot assertion stays green in the leg. Recorded tidy: the truncated slot capture reappeared
+as `repin-11cd443/e2e-default-slot.log` (sha `40019c04...48`) and was renamed
+`slot-default-capture-58.log`.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_jungle_stairs -> minecraft:jungle_stairs conversion | tested — phase 88 in game at 7ec3f5b, inverted by SELFTEST=jungle-stairs |
+| facing/half/shape/waterlogged copied (non-default values) | tested — phase 88 parsed ctl block; two unit tests |
+| reverse conversion | unit test |
+| phases 54-87 same leg | tested — phases 1-88 green at 7ec3f5b |
+| remaining reinforced family | not ported — 455 of 521 remain (66 carried) |
+
+Package: `securitycraft.hmod` 0.2.79, 331,948 B, SHA-256
+`5886c72f3284330362c4498a1e5efdec7c46c88c4e376fb98cb0a99137bd7c68`, 702 entries, no packed
+Cargo.lock. Publishable: **yes** (gate-green in game on delivered bytes; orchestrator publishes).
+
+### Changelog (0.2.79)
+
+> The jungle stairs pair is carried and proven in game at pin 7ec3f5b: the jar forty-variant
+> blockstate, straight, inner and outer meshes and item model byte-for-byte (zero builtin/entity,
+> parents into the carried reinforced stair parents), a sixty-sixth conversion pair copying facing,
+> half, shape and waterlogged (26.3 minecraft:jungle_stairs declares facing by half by shape by
+> waterlogged, eighty states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block
+> item bound to the reinforced item part. Phase 88 converts a placed
+> minecraft:jungle_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_jungle_stairs with all four properties copied (owner gameplay interact,
+> menu closed; phase 56's op-gated harness commands are not used), inverted by
+> SELFTEST=jungle-stairs; phases 87, 86, 85-54 and all earlier phases stay green in the same leg.
+> Version 0.2.79.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **mangrove stairs pair** (`reinforced_mangrove_stairs` ->
+`minecraft:mangrove_stairs`), the next reinforced-block family member after jungle, from the same
+gap line (the whole reinforced-block family; 66 pairs carried of the jar's 521 reinforced
+blockstates, 455 remaining; jungle's gate inventory lists reinforced_mangrove_stairs first among
+the remaining stairs). Tier deep, same conversion shape (copying facing, half, shape and
+waterlogged); no renderer, block entity or hook kind expected.
+
+Gate first: inventory the jar reinforced_mangrove_stairs files (blockstate variants, straight,
+inner and outer meshes, item model and loot with sha256s, zero builtin/entity, leaf parents into
+the carried reinforced stair parents, counterpart verdict re-derived — vanilla
+`minecraft:mangrove_stairs` expected, verify not jar-own — and the 26.3 schema and state count
+re-derived, settling whether waterlogged is copied from the artefact stairs class and the 26.3
+schema there). Stop with blocked(symbol) if a renderer is needed.
+
+Launcher: the pin-built override (`HORIZON_LAUNCHER_OVERRIDE=…/launcher-pinbuilt-7ec3f5b/horizon-launcher`)
+until a calls-aware release lands; forwarded attempt logged first, queue-check before each step,
+compile steps forwarded (BUILD_LOCAL unset) while the local queue is deep.
+
+In-game assertion (phase 89): place a
+`minecraft:mangrove_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, convert with
+the carried reinforcer after closing any menu, and assert
+`securitycraft:reinforced_mangrove_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
+from parsed ctl block; `SELFTEST=mangrove-stairs` must invert the waterlogged copy and end EXIT:1.
+Phase 88 (jungle stairs), 87, 86 and 85-54 must stay green in the same leg.
