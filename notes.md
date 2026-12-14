@@ -16654,3 +16654,107 @@ the carried reinforcer after closing any menu, and assert
 `securitycraft:reinforced_mangrove_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`
 from parsed ctl block; `SELFTEST=mangrove-stairs` must invert the waterlogged copy and end EXIT:1.
 Phase 88 (jungle stairs), 87, 86 and 85-54 must stay green in the same leg.
+
+## Slice 80 — the mangrove stairs pair copying facing, half, shape and waterlogged — 0.2.80
+
+**Slice.** Slice 79's Next slice: the mangrove stairs pair
+(`reinforced_mangrove_stairs` -> `minecraft:mangrove_stairs`), gate-green at pin `7ec3f5b`.
+Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`mangrovestairs-inventory.log`](../../_shared/evidence/securitycraft/mangrovestairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `c00316cd9b426cae6da256120fe1a8d5433f4b2bec800b0443222abb34d2b8bc`, straight
+`bf3578a2957a0c8bf244cd20324e8cc15584d2b370e86f5d22016cd09c97be6f`, inner
+`36d7e07e2713b1a433bf3833454f8047f1c410fdc98fb9a68ce1adb0519bb053`, outer
+`6b06671f219907dc8f1dc912a75638d4ec0f8cd2de053ac1328b699d6ab0e588`, item model
+`f0be79ce6a01018a4d93695ac31f034c4575c36bcd6adfad640a4e1b34c7e1c0`, loot
+`64b440596a1f7615771934eca1589969c5ed06f5d1faa7b6f7353040c6997ef5`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/mangrove_planks`; no jar-own `securitycraft:mangrove_stairs` (lang None; recipes
+result in the reinforced id from `securitycraft:reinforced_mangrove`) -> vanilla
+`minecraft:mangrove_stairs`; 26.3 schema facing by half by shape by waterlogged, **80 states**;
+vanilla hardness 2.0 (pair convention requires_tool true in the declaration);
+`ReinforcedStairsBlock` declares its own WATERLOGGED -> copy all four. 66 carried before,
+**454 remaining after** (67 carried).
+
+**Red.** Two tests against the 66-pair table, forwarded: 200 passed / 2 failed, exit 101
+(`mangrovestairs-red.log`). **Green:** PAIRS 66 -> 67, `converted_properties` mangrove arm, item
+bound (`ReinforcedItem`), eight content entries (jar files byte-identical, shas = gate; 26.3 item
+definition; block declaration on `minecraft:mangrove_stairs` at hardness 2.0),
+lang/creative-tab/pickaxe-tag entries, harness phase 89, bump 0.2.80 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.80)
+
+Queue checked before placement (5/5 running, 9–10 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH); launcher forwarded exit 127 fresh, then
+scoped-local override legs.
+
+| Check | Result |
+|---|---|
+| `cargo test --offline` | **202 passed** forwarded (`mangrovestairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`mangrovestairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **334,860 B, sha256 `d3f22cec29a4dd89ad1a744b3b375a034e19009d9b501ef5012b46539e6fd2de`**, 710 entries (`mangrovestairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.80 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`mangrovestairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (override) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-800b3e5ec259 built`, 0.2.80, EXIT 0 (`mangrovestairs-launcher-build.log`) |
+| In-game phases 1-89 | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-mangrovestairs-default.log`): phase 89 parsed exact, phases 88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=mangrove-stairs` | **FAIL + EXIT:1** at phase 89 (`securitycraft-e2e/e2e-7ec3f5b-selftest-mangrovestairs.log`) |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **223/223 exit 0** incl. the two new logs; skills PASS |
+
+Phase 89 quoted from the default leg:
+
+```
+vanilla mangrove stairs before: minecraft:mangrove_stairs / minecraft:mangrove_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the mangrove stairs conversion: playing
+mangrove stairs after the reinforcer: securitycraft:reinforced_mangrove_stairs / securitycraft:reinforced_mangrove_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-mangrove-stairs: ... (full line in log)
+EXIT:0
+```
+
+No screenshot for phase 89: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-59.log`.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_mangrove_stairs -> minecraft:mangrove_stairs conversion | tested — phase 89 in game at 7ec3f5b, inverted by SELFTEST=mangrove-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 89 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-88 same leg | tested — phases 1-89 green at 7ec3f5b |
+| remaining reinforced family | not ported — 454 of 521 remain (67 carried) |
+
+Package: `securitycraft.hmod` 0.2.80, 334,860 B, SHA-256
+`d3f22cec29a4dd89ad1a744b3b375a034e19009d9b501ef5012b46539e6fd2de`, 710 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.80)
+
+> The mangrove stairs pair is carried and proven in game at pin 7ec3f5b: the jar forty-variant
+> blockstate, straight, inner and outer meshes and item model byte-for-byte (zero builtin/entity,
+> parents into the carried reinforced stair parents), a sixty-seventh conversion pair copying facing,
+> half, shape and waterlogged (26.3 minecraft:mangrove_stairs declares facing by half by shape by
+> waterlogged, eighty states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block
+> item bound to the reinforced item part. Phase 89 converts a placed
+> minecraft:mangrove_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_mangrove_stairs with all four properties copied (owner gameplay interact,
+> menu closed), inverted by SELFTEST=mangrove-stairs; phases 88, 87, 86, 85-54 and all earlier
+> phases stay green in the same leg. Version 0.2.80.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **mossy cobblestone stairs pair** (`reinforced_mossy_cobblestone_stairs` ->
+`minecraft:mossy_cobblestone_stairs`), next after mangrove (67/521 carried, 454 remaining;
+mangrove's gate inventory lists it first among remaining stairs). Tier deep, same four-property
+shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into carried stair
+parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3 schema/count
+re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer needed. Launcher
+override until calls-aware release; forwarded attempt logged first, queue-check per step.
+
+Assertion (phase 90): place `minecraft:mossy_cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_mossy_cobblestone_stairs[…same four…]` parsed ctl block;
+`SELFTEST=mossy-cobblestone-stairs` inverts waterlogged EXIT:1; phases 89/88/87/86/85-54 green same leg.
