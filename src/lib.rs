@@ -823,6 +823,8 @@ impl Hooks for Mod {
         r.item_part(jungle_stairs, ReinforcedItem);
         let mangrove_stairs = r.item_key(support::REINFORCED_MANGROVE_STAIRS);
         r.item_part(mangrove_stairs, ReinforcedItem);
+        let mossy_cobblestone_stairs = r.item_key(support::REINFORCED_MOSSY_COBBLESTONE_STAIRS);
+        r.item_part(mossy_cobblestone_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).

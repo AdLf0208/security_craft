@@ -16758,3 +16758,111 @@ Assertion (phase 90): place `minecraft:mossy_cobblestone_stairs[facing=east,half
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_mossy_cobblestone_stairs[…same four…]` parsed ctl block;
 `SELFTEST=mossy-cobblestone-stairs` inverts waterlogged EXIT:1; phases 89/88/87/86/85-54 green same leg.
+
+## Slice 81 — the mossy cobblestone stairs pair copying facing, half, shape and waterlogged — 0.2.81
+
+**Slice.** Slice 80's Next slice: the mossy cobblestone stairs pair
+(`reinforced_mossy_cobblestone_stairs` -> `minecraft:mossy_cobblestone_stairs`), gate-green at pin
+`7ec3f5b`. Class content, tier deep. (First pass stopped 2026-12-14 on the owner campaign pause
+after the default leg; resumed 2026-12-15 finish-only from `STOPPED.md` adopted state — see the
+verification table's resume rows. No adopted step contradicted its log, so none was redone except
+the terminated SELFTEST leg.)
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`mossycobblestonestairs-inventory.log`](../../_shared/evidence/securitycraft/mossycobblestonestairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `39d18014505438d476e4050f7259b009dfc2ccaf4a7c428ff7f0075732f994ad`, straight
+`360ceab346f8b2150f2a6d37709ddd8bd1050411567744daf3415b1050f60b7b`, inner
+`cae00a67a56992bb197e190415810356c8ee828904bb8ea6031b25fca7f36996`, outer
+`0d7919cc34be5f36d755db33134451a4e523f5936a33565b002b806626853715`, item model
+`9f9772355f294d3ba2441ec4105959e34e36fc6bd4581d2ddae5498607563981`, loot
+`c90e273df0941adef24a4d12cf9fc31baa3a4fc618efc04bc70f8a4d7c65c292`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/mossy_cobblestone`; no jar-own `securitycraft:mossy_cobblestone_stairs` (lang
+None; recipes result in the reinforced id from `securitycraft:reinforced_mossy_cobblestone`) ->
+vanilla `minecraft:mossy_cobblestone_stairs`; 26.3 schema facing by half by shape by waterlogged,
+**80 states**; vanilla hardness 2.0; `ReinforcedStairsBlock` declares its own WATERLOGGED ->
+copy all four. 67 carried before, **453 remaining after** (68 carried).
+
+**Red.** Two tests against the 67-pair table, forwarded: 202 passed / 2 failed, exit 101
+(`mossycobblestonestairs-red.log`). **Green:** PAIRS 67 -> 68, `converted_properties` mossy
+cobblestone arm, item bound (`ReinforcedItem`), eight content entries (jar files byte-identical,
+shas = gate; 26.3 item definition; block declaration on `minecraft:mossy_cobblestone_stairs` at
+hardness 2.0), lang/creative-tab/pickaxe-tag entries, harness phase 90, bump 0.2.81 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.81)
+
+Queue checked before placement (5/5 then 4/5 running, 9–11 then 0 waiting; no securitycraft
+orphan). Compile steps forwarded first (BUILD_LOCAL unset, bare cargo via PATH); launcher forwarded
+exit 127 fresh, then scoped-local override legs.
+
+| Check | Result |
+|---|---|
+| Red | 202 passed / 2 failed, exit 101 (`mossycobblestonestairs-red.log`) |
+| `cargo test --offline` | **204 passed** forwarded (`mossycobblestonestairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`mossycobblestonestairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **337,927 B, sha256 `e91214abfacfd34d5b0836de8ab372df9cef9486531f02017ae4f359275e2411`**, 718 entries (`mossycobblestonestairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.81 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`mossycobblestonestairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (override) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-f23d9f965e46 built`, 0.2.81, EXIT 0 (`mossycobblestonestairs-launcher-build.log`) |
+| In-game phases 1-90 (pre-pause) | **PASS** (`securitycraft-e2e/e2e-7ec3f5b-mossycobblestonestairs-default.log`, EXIT:0): phase 90 parsed exact (below), phases 89/88/87/86/85-54 + phase 56 `/me` witness green same leg. Slot capture shows `released slot 2 (exit 0)`; an outer-wrapper stray 127 printed after release in that capture — canonical log EXIT:0 is authoritative |
+| `SELFTEST=mossy-cobblestone-stairs` (resume leg) | **FAIL + EXIT:1** at phase 90 (`securitycraft-e2e/e2e-7ec3f5b-selftest-mossycobblestonestairs.log`); forwarded attempt logged first exit 1 (`mossycobblestonestairs-selftest-forwarded.log`), then scoped-local override |
+| Acceptance gates (fresh, resume) | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **225/225 exit 0** incl. the new SELFTEST log; skills PASS; verify 1/1 re-run after notes |
+
+Phase 90 quoted from the default leg:
+
+```
+vanilla mossy cobblestone stairs before: minecraft:mossy_cobblestone_stairs / minecraft:mossy_cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the mossy cobblestone stairs conversion: playing
+mossy cobblestone stairs after the reinforcer: securitycraft:reinforced_mossy_cobblestone_stairs / securitycraft:reinforced_mossy_cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-mossy-cobblestone-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: `FAIL: SELFTEST: expected waterlogged NOT to be copied (securitycraft:reinforced_mossy_cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true])` + `EXIT:1`.
+No screenshot for phase 90: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-60.log`.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_mossy_cobblestone_stairs -> minecraft:mossy_cobblestone_stairs conversion | tested — phase 90 in game at 7ec3f5b, inverted by SELFTEST=mossy-cobblestone-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 90 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-89 same leg | tested — phases 1-90 green at 7ec3f5b |
+| remaining reinforced family | not ported — 453 of 521 remain (68 carried) |
+
+Package: `securitycraft.hmod` 0.2.81, 337,927 B, SHA-256
+`e91214abfacfd34d5b0836de8ab372df9cef9486531f02017ae4f359275e2411`, 718 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.81)
+
+> The mossy cobblestone stairs pair is carried and proven in game at pin 7ec3f5b: the jar forty-variant
+> blockstate, straight, inner and outer meshes and item model byte-for-byte (zero builtin/entity,
+> parents into the carried reinforced stair parents), a sixty-eighth conversion pair copying facing,
+> half, shape and waterlogged (26.3 minecraft:mossy_cobblestone_stairs declares facing by half by shape by
+> waterlogged, eighty states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block
+> item bound to the reinforced item part. Phase 90 converts a placed
+> minecraft:mossy_cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_mossy_cobblestone_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=mossy-cobblestone-stairs; phases 89, 88, 87, 86,
+> 85-54 and all earlier phases stay green in the same leg. Version 0.2.81.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **mossy stone brick stairs pair** (`reinforced_mossy_stone_brick_stairs` ->
+`minecraft:mossy_stone_brick_stairs`), next after mossy cobblestone (68/521 carried, 453 remaining;
+this slice's gate inventory lists it first among remaining stairs). Tier deep, same four-property
+shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into carried stair
+parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3 schema/count
+re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer needed. Launcher
+override until calls-aware release; forwarded attempt logged first, queue-check per step.
+
+Assertion (phase 91): place `minecraft:mossy_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_mossy_stone_brick_stairs[…same four…]` parsed ctl block;
+`SELFTEST=mossy-stone-brick-stairs` inverts waterlogged EXIT:1; phases 90/89/88/87/86/85-54 green same leg.
