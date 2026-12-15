@@ -17530,3 +17530,114 @@ Assertion (phase 97): place `minecraft:polished_blackstone_stairs[facing=east,ha
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_polished_blackstone_stairs[…same four…]` parsed ctl block;
 `SELFTEST=polished-blackstone-stairs` inverts waterlogged EXIT:1; phases 96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.
+
+## Slice 88 — the polished blackstone stairs pair copying facing, half, shape and waterlogged — 0.2.88
+
+**Slice.** Slice 87's Next slice: the polished blackstone stairs pair (non-brick)
+(`reinforced_polished_blackstone_stairs` -> `minecraft:polished_blackstone_stairs`), gate-green at
+pin `7ec3f5b`, on the released launcher 0.2.110 (primary; override unused). Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.** Non-brick isolation recorded at the gate:
+`reinforced_polished_blackstone_brick_stairs` (carried slice 87) is a distinct jar id; only the
+non-brick polished_blackstone_ id is in scope.
+[`polishedblackstonestairs-inventory.log`](../../_shared/evidence/securitycraft/polishedblackstonestairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `c0e0bbcb9ba2288d97500a1a575b29cbe16c64a460975af8bdab217f121707fb`, straight
+`1acdb5aa194ac33d0bbfcc721b443b83596b9f5d1518d16f6c6d629fb2a93c76`, inner
+`47bb19e1a0aee4bdf649e0c63032ab924cedc733d12ef5c318115ed922497c71`, outer
+`81468c9fc36d942a7bb9e7f8be87f520daeb5f2ac647082588fae5a0cce19dc0`, item model
+`6581ac52d15ade0ffc05e0d0a0be58802675b9c876a8b540958c8f7e378bee60`, loot
+`05e881c635f301df7f918e0f6797ca96c501e3cbcb756ea4218db336bedab009`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/polished_blackstone`; no jar-own `securitycraft:polished_blackstone_stairs`
+(lang None; recipes result in the reinforced id) -> vanilla
+`minecraft:polished_blackstone_stairs`; 26.3 schema facing by half by shape by waterlogged,
+**80 states**; vanilla hardness 2.0, requires tool; `ReinforcedStairsBlock` declares its own
+WATERLOGGED -> copy all four. 74 carried before, **446 remaining after** (75 carried).
+
+**Red.** Two tests against the 74-pair table, forwarded: 216 passed / 2 failed, exit 101
+(`polishedblackstonestairs-red.log`). **Green:** PAIRS 74 -> 75, `converted_properties` polished
+blackstone arm, item bound (`ReinforcedItem`), eight content entries (jar files byte-identical,
+shas = gate; 26.3 item definition; block declaration on `minecraft:polished_blackstone_stairs` at
+hardness 2.0), lang/creative-tab/pickaxe-tag entries, harness phase 97, bump 0.2.88 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.88)
+
+Queue checked before placement (5/5 running, 15–18 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH). Launcher per exact step+leg: forwarded
+attempt logged first, then scoped-local on the **released 0.2.110** — no override used.
+
+| Check | Result |
+|---|---|
+| Red | 216 passed / 2 failed, exit 101 (`polishedblackstonestairs-red.log`) |
+| `cargo test --offline` | **218 passed** forwarded (`polishedblackstonestairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`polishedblackstonestairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **359,407 B, sha256 `29785d49617e12320ddf25bd049be68d2b82947a64ebfc71e1ba684d5e1fd664`**, 774 entries (`polishedblackstonestairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.88 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`polishedblackstonestairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (released 0.2.110) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-1c73b60178e0 built`, 0.2.88, EXIT 0, no override (`polishedblackstonestairs-launcher-released.log`) |
+| In-game phases 1-97 (released) | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-polishedblackstonestairs-default.log`): phase 97 parsed exact (below), phases 96/95/94/93/92/91/90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=polished-blackstone-stairs` (released) | **FAIL + EXIT:1** at phase 97 (`securitycraft-e2e/e2e-7ec3f5b-selftest-polishedblackstonestairs.log`) |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **239/239 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 97 quoted from the default leg:
+
+```
+vanilla polished blackstone stairs before: minecraft:polished_blackstone_stairs / minecraft:polished_blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the polished blackstone stairs conversion: playing
+polished blackstone stairs after the reinforcer: securitycraft:reinforced_polished_blackstone_stairs / securitycraft:reinforced_polished_blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-polished-blackstone-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_polished_blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 97: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-67.log`. Launcher per leg: build + both e2e legs released 0.2.110
+(`ports/_shared/bin/launcher-0.2.110/` via `launcher-game.sh`); override unused.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_polished_blackstone_stairs -> minecraft:polished_blackstone_stairs conversion | tested — phase 97 in game at 7ec3f5b on released launcher, inverted by SELFTEST=polished-blackstone-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 97 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-96 same leg | tested — phases 1-97 green at 7ec3f5b |
+| remaining reinforced family | not ported — 446 of 521 remain (75 carried) |
+
+Package: `securitycraft.hmod` 0.2.88, 359,407 B, SHA-256
+`29785d49617e12320ddf25bd049be68d2b82947a64ebfc71e1ba684d5e1fd664`, 774 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.88)
+
+> The polished blackstone stairs pair is carried and proven in game at pin 7ec3f5b on the released
+> launcher 0.2.110: the jar forty-variant blockstate, straight, inner and outer meshes and item model
+> byte-for-byte (zero builtin/entity, parents into the carried reinforced stair parents), a
+> seventy-fifth conversion pair copying facing, half, shape and waterlogged (26.3
+> minecraft:polished_blackstone_stairs declares facing by half by shape by waterlogged, eighty
+> states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block item bound to the
+> reinforced item part. Only the non-brick polished_blackstone_ id is carried here; the brick id is
+> distinct. Phase 97 converts a placed
+> minecraft:polished_blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_polished_blackstone_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=polished-blackstone-stairs; phases 96, 95, 94, 93, 92,
+> 91, 90, 89, 88, 87, 86, 85-54 and all earlier phases stay green in the same leg. Version 0.2.88.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **polished deepslate stairs pair** (`reinforced_polished_deepslate_stairs` ->
+`minecraft:polished_deepslate_stairs`), next after polished blackstone (75/521 carried, 446
+remaining; this slice's gate inventory lists it first among remaining stairs). Tier deep, same
+four-property shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into
+carried stair parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3
+schema/count re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer
+needed. Launcher released 0.2.110 primary; log released/forwarded attempt first per exact
+step+leg, pin-built override only on fresh refusal; queue-check per step.
+
+Assertion (phase 98): place `minecraft:polished_deepslate_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_polished_deepslate_stairs[…same four…]` parsed ctl block;
+`SELFTEST=polished-deepslate-stairs` inverts waterlogged EXIT:1; phases 97/96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.
