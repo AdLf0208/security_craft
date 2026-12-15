@@ -17641,3 +17641,111 @@ Assertion (phase 98): place `minecraft:polished_deepslate_stairs[facing=east,hal
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_polished_deepslate_stairs[…same four…]` parsed ctl block;
 `SELFTEST=polished-deepslate-stairs` inverts waterlogged EXIT:1; phases 97/96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.
+
+## Slice 89 — the polished deepslate stairs pair copying facing, half, shape and waterlogged — 0.2.89
+
+**Slice.** Slice 88's Next slice: the polished deepslate stairs pair
+(`reinforced_polished_deepslate_stairs` -> `minecraft:polished_deepslate_stairs`), gate-green at
+pin `7ec3f5b`, on the released launcher 0.2.110 (primary; override unused). Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`polisheddeepslatestairs-inventory.log`](../../_shared/evidence/securitycraft/polisheddeepslatestairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `0c41e35f77a915a4cf3191286f14ae55d2d2e44504e0fd2924264c9e7a30aa2a`, straight
+`b0017db11063ac1ab50abcabfdc4bf603c77671bb168100a5583425740a1a2b9`, inner
+`40abedec3119c93c096d0f65a993ee361b70bf71d25ba8bc730b6bdd8d86e40c`, outer
+`695260b98517bc3cd7a7c7fab5e655da6cbc12f6c01da253d089d153ff6c80a5`, item model
+`e4fe4cb53e5e9c0351d5def15942e30efa0304aeaa91f0db8b76386119ab263a`, loot
+`d4ed6dccd4d604d39112a4e08cb6a22f3539f2e6c69f12db0e2ea0cb0a04f9ce`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/polished_deepslate`; no jar-own `securitycraft:polished_deepslate_stairs` (lang
+None; recipes result in the reinforced id) -> vanilla `minecraft:polished_deepslate_stairs`; 26.3
+schema facing by half by shape by waterlogged, **80 states**; vanilla hardness 3.5, requires tool;
+`ReinforcedStairsBlock` declares its own WATERLOGGED -> copy all four. 75 carried before,
+**445 remaining after** (76 carried).
+
+**Red.** Two tests against the 75-pair table, forwarded: 218 passed / 2 failed, exit 101
+(`polisheddeepslatestairs-red.log`). **Green:** PAIRS 75 -> 76, `converted_properties` polished
+deepslate arm, item bound (`ReinforcedItem`), eight content entries (jar files byte-identical,
+shas = gate; 26.3 item definition; block declaration on `minecraft:polished_deepslate_stairs` at
+hardness 3.5), lang/creative-tab/pickaxe-tag entries, harness phase 98, bump 0.2.89 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.89)
+
+Queue checked before placement (5/5 running, 14–17 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH). Launcher per exact step+leg: forwarded
+attempt logged first, then scoped-local on the **released 0.2.110** — no override used.
+
+| Check | Result |
+|---|---|
+| Red | 218 passed / 2 failed, exit 101 (`polisheddeepslatestairs-red.log`) |
+| `cargo test --offline` | **220 passed** forwarded (`polisheddeepslatestairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`polisheddeepslatestairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **362,487 B, sha256 `0f8051ed4c44121ba9c675bcea1dce63e97ab41de2435e66c3d6071198a13051`**, 782 entries (`polisheddeepslatestairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.89 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`polisheddeepslatestairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (released 0.2.110) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-baa7e5407eac built`, 0.2.89, EXIT 0, no override (`polisheddeepslatestairs-launcher-released.log`) |
+| In-game phases 1-98 (released) | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-polisheddeepslatestairs-default.log`): phase 98 parsed exact (below), phases 97/96/95/94/93/92/91/90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=polished-deepslate-stairs` (released) | **FAIL + EXIT:1** at phase 98 (`securitycraft-e2e/e2e-7ec3f5b-selftest-polisheddeepslatestairs.log`) |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **241/241 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 98 quoted from the default leg:
+
+```
+vanilla polished deepslate stairs before: minecraft:polished_deepslate_stairs / minecraft:polished_deepslate_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the polished deepslate stairs conversion: playing
+polished deepslate stairs after the reinforcer: securitycraft:reinforced_polished_deepslate_stairs / securitycraft:reinforced_polished_deepslate_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-polished-deepslate-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_polished_deepslate_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 98: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-68.log`. Launcher per leg: build + both e2e legs released 0.2.110
+(`ports/_shared/bin/launcher-0.2.110/` via `launcher-game.sh`); override unused.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_polished_deepslate_stairs -> minecraft:polished_deepslate_stairs conversion | tested — phase 98 in game at 7ec3f5b on released launcher, inverted by SELFTEST=polished-deepslate-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 98 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-97 same leg | tested — phases 1-98 green at 7ec3f5b |
+| remaining reinforced family | not ported — 445 of 521 remain (76 carried) |
+
+Package: `securitycraft.hmod` 0.2.89, 362,487 B, SHA-256
+`0f8051ed4c44121ba9c675bcea1dce63e97ab41de2435e66c3d6071198a13051`, 782 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.89)
+
+> The polished deepslate stairs pair is carried and proven in game at pin 7ec3f5b on the released
+> launcher 0.2.110: the jar forty-variant blockstate, straight, inner and outer meshes and item model
+> byte-for-byte (zero builtin/entity, parents into the carried reinforced stair parents), a
+> seventy-sixth conversion pair copying facing, half, shape and waterlogged (26.3
+> minecraft:polished_deepslate_stairs declares facing by half by shape by waterlogged, eighty
+> states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block item bound to the
+> reinforced item part. Phase 98 converts a placed
+> minecraft:polished_deepslate_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_polished_deepslate_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=polished-deepslate-stairs; phases 97, 96, 95, 94, 93,
+> 92, 91, 90, 89, 88, 87, 86, 85-54 and all earlier phases stay green in the same leg. Version 0.2.89.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **polished diorite stairs pair** (`reinforced_polished_diorite_stairs` ->
+`minecraft:polished_diorite_stairs`), next after polished deepslate (76/521 carried, 445
+remaining; this slice's gate inventory lists it first among remaining stairs). Tier deep, same
+four-property shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into
+carried stair parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3
+schema/count re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer
+needed. Launcher released 0.2.110 primary; log released/forwarded attempt first per exact
+step+leg, pin-built override only on fresh refusal; queue-check per step.
+
+Assertion (phase 99): place `minecraft:polished_diorite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_polished_diorite_stairs[…same four…]` parsed ctl block;
+`SELFTEST=polished-diorite-stairs` inverts waterlogged EXIT:1; phases 98/97/96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.
