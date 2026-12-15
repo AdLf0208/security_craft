@@ -17969,3 +17969,117 @@ Assertion (phase 101): place `minecraft:prismarine_brick_stairs[facing=east,half
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_prismarine_brick_stairs[…same four…]` parsed ctl block;
 `SELFTEST=prismarine-brick-stairs` inverts waterlogged EXIT:1; phases 100/99/98/97/96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.
+
+## Slice 92 — the prismarine brick stairs pair copying facing, half, shape and waterlogged — 0.2.92
+
+**Slice.** Slice 91's Next slice: the prismarine brick stairs pair
+(`reinforced_prismarine_brick_stairs` -> `minecraft:prismarine_brick_stairs`), gate-green at pin
+`7ec3f5b`, on the released launcher 0.2.110 (primary; override unused). Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`prismarinebrickstairs-inventory.log`](../../_shared/evidence/securitycraft/prismarinebrickstairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `47ad86a632844f4731de6389ca51954596793679a6109f6b9e5bec6bd1b8915a`, straight
+`feb3d4f516f52e9b1334bc05cde7a1be59970993d3c8677cfbc4e3588f096a5e`, inner
+`90e894dee3e04f5122284e2abfcfd6030dee649259c60226af3679878fe57257`, outer
+`3a2f2f270da398d43223abfd90d824e38958093f1e5893cb4eb2fdddcc50edfd`, item model
+`137e343b3415bdc4a73ff083a1156eff7673196b265324e87c0d5141403e372d`, loot
+`133edf636fbaf06e302b374d7d5e2fb31b097a82f352e00b727ac6ca5f6e2ba2`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/prismarine_bricks`; no jar-own `securitycraft:prismarine_brick_stairs` (lang
+None; recipes result in the reinforced id) -> vanilla `minecraft:prismarine_brick_stairs`; 26.3
+schema facing by half by shape by waterlogged, **80 states**; vanilla hardness 1.5, requires tool;
+`ReinforcedStairsBlock` declares its own WATERLOGGED -> copy all four. 78 carried before,
+**442 remaining after** (79 carried).
+
+**Red.** Two tests against the 78-pair table, forwarded: 224 passed / 2 failed, exit 101
+(`prismarinebrickstairs-red.log`). **Green:** PAIRS 78 -> 79, `converted_properties` prismarine
+brick arm, item bound (`ReinforcedItem`), eight content entries (jar files byte-identical, shas =
+gate; 26.3 item definition; block declaration on `minecraft:prismarine_brick_stairs` at hardness
+1.5), lang/creative-tab/pickaxe-tag entries, harness phase 101, bump 0.2.92 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.92)
+
+Queue checked before placement (5/5 running, 10–15 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH). Launcher per exact step+leg: forwarded
+attempt logged first, then scoped-local on the **released 0.2.110** — no override used. Recorded
+race: the first released build attempt compiled securitycraft but its built-tag validation picked a
+concurrent port's version (`built without securitycraft (mods ['rangedpumps'])`, exit 10,
+`prismarinebrickstairs-launcher-released.log`); the immediate released retry exited 0 on the same
+build id (`prismarinebrickstairs-launcher-released-retry.log`) — shared-instance race, not a
+launcher refusal, so no override fallback was taken.
+
+| Check | Result |
+|---|---|
+| Red | 224 passed / 2 failed, exit 101 (`prismarinebrickstairs-red.log`) |
+| `cargo test --offline` | **226 passed** forwarded (`prismarinebrickstairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`prismarinebrickstairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **371,590 B, sha256 `d647051227f575bd623290ddd86533260342325fee34f588f467e41d269ed25d`**, 806 entries (`prismarinebrickstairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.92 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`prismarinebrickstairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (released 0.2.110) | first attempt exit 10 on the concurrent-build tag race (above); retry EXIT 0: `native-7ec3f5b-3f7a1cdc6b6b built`, 0.2.92, no override (`prismarinebrickstairs-launcher-released-retry.log`) |
+| In-game phases 1-101 (released) | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-prismarinebrickstairs-default.log`): phase 101 parsed exact (below), phases 100/99/98/97/96/95/94/93/92/91/90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=prismarine-brick-stairs` (released) | **FAIL + EXIT:1** at phase 101 (`securitycraft-e2e/e2e-7ec3f5b-selftest-prismarinebrickstairs.log`) |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **247/247 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 101 quoted from the default leg:
+
+```
+vanilla prismarine brick stairs before: minecraft:prismarine_brick_stairs / minecraft:prismarine_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the prismarine brick stairs conversion: playing
+prismarine brick stairs after the reinforcer: securitycraft:reinforced_prismarine_brick_stairs / securitycraft:reinforced_prismarine_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-prismarine-brick-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_prismarine_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 101: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-71.log`. Launcher per leg: build + both e2e legs released 0.2.110
+(`ports/_shared/bin/launcher-0.2.110/` via `launcher-game.sh`); override unused.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_prismarine_brick_stairs -> minecraft:prismarine_brick_stairs conversion | tested — phase 101 in game at 7ec3f5b on released launcher, inverted by SELFTEST=prismarine-brick-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 101 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-100 same leg | tested — phases 1-101 green at 7ec3f5b |
+| remaining reinforced family | not ported — 442 of 521 remain (79 carried) |
+
+Package: `securitycraft.hmod` 0.2.92, 371,590 B, SHA-256
+`d647051227f575bd623290ddd86533260342325fee34f588f467e41d269ed25d`, 806 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.92)
+
+> The prismarine brick stairs pair is carried and proven in game at pin 7ec3f5b on the released
+> launcher 0.2.110: the jar forty-variant blockstate, straight, inner and outer meshes and item model
+> byte-for-byte (zero builtin/entity, parents into the carried reinforced stair parents), a
+> seventy-ninth conversion pair copying facing, half, shape and waterlogged (26.3
+> minecraft:prismarine_brick_stairs declares facing by half by shape by waterlogged, eighty states,
+> and ReinforcedStairsBlock declares its own WATERLOGGED), and the block item bound to the reinforced
+> item part. Phase 101 converts a placed
+> minecraft:prismarine_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_prismarine_brick_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=prismarine-brick-stairs; phases 100, 99, 98, 97, 96,
+> 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85-54 and all earlier phases stay green in the same leg.
+> Version 0.2.92.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **prismarine stairs pair** (`reinforced_prismarine_stairs` ->
+`minecraft:prismarine_stairs`), next after prismarine brick (79/521 carried, 442 remaining; this
+slice's gate inventory lists it first among remaining stairs; plain id distinct from the brick id).
+Tier deep, same four-property shape. Gate first: jar inventory sha-recorded, zero builtin/entity,
+parents into carried stair parents, counterpart re-derived (vanilla expected, verify not jar-own),
+26.3 schema/count re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer
+needed. Launcher released 0.2.110 primary; log released/forwarded attempt first per exact
+step+leg, pin-built override only on fresh refusal; queue-check per step.
+
+Assertion (phase 102): place `minecraft:prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_prismarine_stairs[…same four…]` parsed ctl block;
+`SELFTEST=prismarine-stairs` inverts waterlogged EXIT:1; phases 101/100/99/98/97/96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.

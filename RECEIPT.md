@@ -1,11 +1,11 @@
-# Package receipt — securitycraft 0.2.91
+# Package receipt — securitycraft 0.2.92
 
 | field | value |
 |---|---|
-| version | `0.2.91` |
+| version | `0.2.92` |
 | file | `securitycraft.hmod` |
-| bytes | 368,542 |
-| sha256 | `81ac3ad862b93e4d6144690539da2c85621a9f78f00f2dd2bc28b66035a0357a` |
+| bytes | 371,590 |
+| sha256 | `d647051227f575bd623290ddd86533260342325fee34f588f467e41d269ed25d` |
 | source | this tag — the tree here is the source that produced the archive |
 | game | 26.3 |
 | horizon | `7ec3f5b46c2cd06bff377e8080bffef3e7edff19` |
