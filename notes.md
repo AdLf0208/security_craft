@@ -17192,3 +17192,115 @@ Assertion (phase 94): place `minecraft:oxidized_cut_copper_stairs[facing=east,ha
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_oxidized_cut_copper_stairs[…same four…]` parsed ctl block;
 `SELFTEST=oxidized-cut-copper-stairs` inverts waterlogged EXIT:1; phases 93/92/91/90/89/88/87/86/85-54 green same leg.
+
+## Slice 85 — the oxidized cut copper stairs pair copying facing, half, shape and waterlogged — 0.2.85
+
+**Slice.** Slice 84's Next slice: the oxidized cut copper stairs pair
+(`reinforced_oxidized_cut_copper_stairs` -> `minecraft:oxidized_cut_copper_stairs`), gate-green at
+pin `7ec3f5b`, on the released launcher 0.2.110 (primary; override unused). Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.** Oxidation-stage isolation recorded at the gate:
+`reinforced_cut_copper_stairs`, `reinforced_exposed_cut_copper_stairs` and
+`reinforced_weathered_cut_copper_stairs` are distinct jar ids; only the oxidized_ id is in scope.
+[`oxidizedcutcopperstairs-inventory.log`](../../_shared/evidence/securitycraft/oxidizedcutcopperstairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `94ba1e71493204f79cf19dea037875efe2cdc1ca3912f0b4177921df9aff7cc0`, straight
+`9a1fe17f2317b4f1438eeaa0620effedaff7831e93ed8fc4e61575de459bd7ea`, inner
+`25a1decab3825a2446c8b4103f0f843901b2a2c854518b8e50474877908c4729`, outer
+`f29b842c8707a1130d642ccf2674d4681cca0c40e43ec6e9bb610c06b11cd764`, item model
+`268adc2e520b098674af69fa287334f3f7af46f98d7716e8d527649b24d89d82`, loot
+`97320ae2e47d3587c2dca850a4512206c8d19b5c43489830e7c9cda5a49d027a`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/oxidized_cut_copper`; no jar-own `securitycraft:oxidized_cut_copper_stairs`
+(lang None; recipes result in the reinforced id) -> vanilla
+`minecraft:oxidized_cut_copper_stairs`; 26.3 schema facing by half by shape by waterlogged,
+**80 states**; vanilla hardness 3.0, requires tool; `ReinforcedStairsBlock` declares its own
+WATERLOGGED -> copy all four. 71 carried before, **449 remaining after** (72 carried).
+
+**Red.** Two tests against the 71-pair table, forwarded: 210 passed / 2 failed, exit 101
+(`oxidizedcutcopperstairs-red.log`). **Green:** PAIRS 71 -> 72, `converted_properties` oxidized arm,
+item bound (`ReinforcedItem`), eight content entries (jar files byte-identical, shas = gate; 26.3
+item definition; block declaration on `minecraft:oxidized_cut_copper_stairs` at hardness 3.0),
+lang/creative-tab/pickaxe-tag entries, harness phase 94, bump 0.2.85 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.85)
+
+Queue checked before placement (5/5 running, 16–18 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH). Launcher per exact step+leg: forwarded
+attempt logged first (exit 127 build / exit 1 e2e legs), then scoped-local on the **released
+0.2.110** — no override used this slice.
+
+| Check | Result |
+|---|---|
+| Red | 210 passed / 2 failed, exit 101 (`oxidizedcutcopperstairs-red.log`) |
+| `cargo test --offline` | **212 passed** forwarded (`oxidizedcutcopperstairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`oxidizedcutcopperstairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **349,996 B, sha256 `6f1c6503873dd4e01fd77ccbc13b98e2ba2076098dba057852fea301515736bd`**, 750 entries (`oxidizedcutcopperstairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.85 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`oxidizedcutcopperstairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (released 0.2.110) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-8a7b89078826 built`, 0.2.85, EXIT 0, no override (`oxidizedcutcopperstairs-launcher-released.log`) |
+| In-game phases 1-94 (released) | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-oxidizedcutcopperstairs-default.log`): phase 94 parsed exact (below), phases 93/92/91/90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=oxidized-cut-copper-stairs` (released) | **FAIL + EXIT:1** at phase 94 (`securitycraft-e2e/e2e-7ec3f5b-selftest-oxidizedcutcopperstairs.log`) |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **233/233 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 94 quoted from the default leg:
+
+```
+vanilla oxidized cut copper stairs before: minecraft:oxidized_cut_copper_stairs / minecraft:oxidized_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the oxidized cut copper stairs conversion: playing
+oxidized cut copper stairs after the reinforcer: securitycraft:reinforced_oxidized_cut_copper_stairs / securitycraft:reinforced_oxidized_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-oxidized-cut-copper-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_oxidized_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 94: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-64.log`. Launcher per leg: build + both e2e legs released 0.2.110
+(`ports/_shared/bin/launcher-0.2.110/` via `launcher-game.sh`); override unused.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_oxidized_cut_copper_stairs -> minecraft:oxidized_cut_copper_stairs conversion | tested — phase 94 in game at 7ec3f5b on released launcher, inverted by SELFTEST=oxidized-cut-copper-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 94 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-93 same leg | tested — phases 1-94 green at 7ec3f5b |
+| remaining reinforced family | not ported — 449 of 521 remain (72 carried) |
+
+Package: `securitycraft.hmod` 0.2.85, 349,996 B, SHA-256
+`6f1c6503873dd4e01fd77ccbc13b98e2ba2076098dba057852fea301515736bd`, 750 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.85)
+
+> The oxidized cut copper stairs pair is carried and proven in game at pin 7ec3f5b on the released
+> launcher 0.2.110: the jar forty-variant blockstate, straight, inner and outer meshes and item model
+> byte-for-byte (zero builtin/entity, parents into the carried reinforced stair parents), a
+> seventy-second conversion pair copying facing, half, shape and waterlogged (26.3
+> minecraft:oxidized_cut_copper_stairs declares facing by half by shape by waterlogged, eighty
+> states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block item bound to the
+> reinforced item part. Only the oxidized_ stage id is carried; the cut, exposed and weathered
+> stage ids are distinct. Phase 94 converts a placed
+> minecraft:oxidized_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_oxidized_cut_copper_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=oxidized-cut-copper-stairs; phases 93, 92, 91, 90, 89,
+> 88, 87, 86, 85-54 and all earlier phases stay green in the same leg. Version 0.2.85.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **polished andesite stairs pair** (`reinforced_polished_andesite_stairs` ->
+`minecraft:polished_andesite_stairs`), next after oxidized cut copper (72/521 carried, 449
+remaining; this slice's gate inventory lists it first among remaining stairs). Tier deep, same
+four-property shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into
+carried stair parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3
+schema/count re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer
+needed. Launcher released 0.2.110 primary; log released/forwarded attempt first per exact
+step+leg, pin-built override only on fresh refusal; queue-check per step.
+
+Assertion (phase 95): place `minecraft:polished_andesite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_polished_andesite_stairs[…same four…]` parsed ctl block;
+`SELFTEST=polished-andesite-stairs` inverts waterlogged EXIT:1; phases 94/93/92/91/90/89/88/87/86/85-54 green same leg.
