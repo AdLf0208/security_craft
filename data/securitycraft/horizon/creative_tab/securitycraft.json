@@ -88,6 +88,7 @@
     "securitycraft:reinforced_mud_brick_stairs",
     "securitycraft:reinforced_nether_brick_stairs",
     "securitycraft:reinforced_oxidized_cut_copper_stairs",
-    "securitycraft:reinforced_polished_andesite_stairs"
+    "securitycraft:reinforced_polished_andesite_stairs",
+    "securitycraft:reinforced_polished_blackstone_brick_stairs"
   ]
 }
