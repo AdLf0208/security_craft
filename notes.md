@@ -17080,3 +17080,115 @@ Assertion (phase 93): place `minecraft:nether_brick_stairs[facing=east,half=top,
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_nether_brick_stairs[…same four…]` parsed ctl block;
 `SELFTEST=nether-brick-stairs` inverts waterlogged EXIT:1; phases 92/91/90/89/88/87/86/85-54 green same leg.
+
+## Slice 84 — the nether brick stairs pair copying facing, half, shape and waterlogged — 0.2.84
+
+**Slice.** Slice 83's Next slice: the nether brick stairs pair
+(`reinforced_nether_brick_stairs` -> `minecraft:nether_brick_stairs`), gate-green at pin `7ec3f5b`.
+Class content, tier deep. First slice on the repinned released launcher 0.2.110 (calls-tolerant):
+both proof legs ran on the released binary, no override needed.
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`netherbrickstairs-inventory.log`](../../_shared/evidence/securitycraft/netherbrickstairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `51a8622c49bef7f2b8ce6fe3e364dad691a6bdada987e3dfc49f779032732a69`, straight
+`27406d4bdfd9d0d5f176e0b97812da7b7c6970c863c03f01f8124bcc015a1daf`, inner
+`7d7bbbb8048c2f7abd3be4aa3e2e57e5a0e4a6dc40987f4021dd27015e7d25f1`, outer
+`1912bb6bc23f25dfdd5946f0e5ccca18516e6a06c100feee6758785cf41e4e01`, item model
+`43da29cfa02a24ffdb6ca413561748e9e04c0ec061f39b2e78021157990f38b9`, loot
+`6d3b3efbe3340c3c6758658c34a4b754c6168bf50546682e176cff83011d31d9`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/nether_bricks`; no jar-own `securitycraft:nether_brick_stairs` (lang None;
+recipes result in the reinforced id) -> vanilla `minecraft:nether_brick_stairs`; 26.3 schema
+facing by half by shape by waterlogged, **80 states**; vanilla hardness 2.0, requires tool;
+`ReinforcedStairsBlock` declares its own WATERLOGGED -> copy all four. 70 carried before,
+**450 remaining after** (71 carried).
+
+**Red.** Two tests against the 70-pair table, forwarded: 208 passed / 2 failed, exit 101
+(`netherbrickstairs-red.log`). **Green:** PAIRS 70 -> 71, `converted_properties` nether brick arm,
+item bound (`ReinforcedItem`), eight content entries (jar files byte-identical, shas = gate; 26.3
+item definition; block declaration on `minecraft:nether_brick_stairs` at hardness 2.0),
+lang/creative-tab/pickaxe-tag entries, harness phase 93, bump 0.2.84 (unused verified). One fmt
+hunk in the new arm was reformatted to rustfmt form before the passing lint/build (formatting only).
+
+### Verification (pin 7ec3f5b, 0.2.84)
+
+Queue checked before placement (5/5 running, 16–18 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH). Launcher: forwarded attempt exit 127
+fresh per exact step, then scoped-local on the **released 0.2.110** (primary; the pin-built
+override was not needed and not used this slice).
+
+| Check | Result |
+|---|---|
+| Red | 208 passed / 2 failed, exit 101 (`netherbrickstairs-red.log`) |
+| `cargo test --offline` | **210 passed** forwarded (`netherbrickstairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded after one fmt-hunk fix (`netherbrickstairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **346,842 B, sha256 `edefa2a3fefdfa64af74bc4fd7bb823286c654c2c5bf2fedf8ad19998f9ff651`**, 742 entries (`netherbrickstairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.84 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`netherbrickstairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (released 0.2.110, scoped-local) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-33419a303df3 built`, 0.2.84, EXIT 0, no override line (`netherbrickstairs-launcher-released.log`; forwarded attempt exit 127 `netherbrickstairs-launcher-forwarded.log`) |
+| In-game phases 1-93 (released launcher) | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-netherbrickstairs-default.log`): phase 93 parsed exact (below), phases 92/91/90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg; forwarded attempt for this exact leg logged exit 1 first (`netherbrickstairs-e2e-default-forwarded.log`) |
+| `SELFTEST=nether-brick-stairs` (released launcher) | **FAIL + EXIT:1** at phase 93 (`securitycraft-e2e/e2e-7ec3f5b-selftest-netherbrickstairs.log`); forwarded attempt for this exact leg logged exit 1 first (`netherbrickstairs-selftest-forwarded.log`), then scoped-local released |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **231/231 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 93 quoted from the default leg:
+
+```
+vanilla nether brick stairs before: minecraft:nether_brick_stairs / minecraft:nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the nether brick stairs conversion: playing
+nether brick stairs after the reinforcer: securitycraft:reinforced_nether_brick_stairs / securitycraft:reinforced_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-nether-brick-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 93: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-63.log`. Launcher per leg: build + both e2e legs used the released
+0.2.110 binary (`ports/_shared/bin/launcher-0.2.110/` via `launcher-game.sh`); override unused.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_nether_brick_stairs -> minecraft:nether_brick_stairs conversion | tested — phase 93 in game at 7ec3f5b on released launcher 0.2.110, inverted by SELFTEST=nether-brick-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 93 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-92 same leg | tested — phases 1-93 green at 7ec3f5b |
+| remaining reinforced family | not ported — 450 of 521 remain (71 carried) |
+
+Package: `securitycraft.hmod` 0.2.84, 346,842 B, SHA-256
+`edefa2a3fefdfa64af74bc4fd7bb823286c654c2c5bf2fedf8ad19998f9ff651`, 742 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.84)
+
+> The nether brick stairs pair is carried and proven in game at pin 7ec3f5b on the released launcher
+> 0.2.110: the jar forty-variant blockstate, straight, inner and outer meshes and item model
+> byte-for-byte (zero builtin/entity, parents into the carried reinforced stair parents), a
+> seventy-first conversion pair copying facing, half, shape and waterlogged (26.3
+> minecraft:nether_brick_stairs declares facing by half by shape by waterlogged, eighty states, and
+> ReinforcedStairsBlock declares its own WATERLOGGED), and the block item bound to the reinforced
+> item part. Phase 93 converts a placed
+> minecraft:nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_nether_brick_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=nether-brick-stairs; phases 92, 91, 90, 89, 88, 87,
+> 86, 85-54 and all earlier phases stay green in the same leg. Version 0.2.84.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **oxidized cut copper stairs pair** (`reinforced_oxidized_cut_copper_stairs` ->
+`minecraft:oxidized_cut_copper_stairs`), next after nether brick (71/521 carried, 450 remaining;
+this slice's gate inventory lists it first among remaining stairs; mind the copper oxidation-stage
+ids: cut/exposed/weathered carried-or-distinct, only oxidized_ here). Tier deep, same four-property
+shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into carried stair
+parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3 schema/count
+re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer needed. Launcher:
+released 0.2.110 primary; log released/forwarded attempt first per exact step+leg, pin-built
+override only on fresh refusal; queue-check per step.
+
+Assertion (phase 94): place `minecraft:oxidized_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_oxidized_cut_copper_stairs[…same four…]` parsed ctl block;
+`SELFTEST=oxidized-cut-copper-stairs` inverts waterlogged EXIT:1; phases 93/92/91/90/89/88/87/86/85-54 green same leg.

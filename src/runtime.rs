@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 70] = [
+    const PAIRS: [(&str, &str); 71] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1161,6 +1161,10 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "securitycraft:reinforced_mud_brick_stairs",
             "minecraft:mud_brick_stairs",
         ),
+        (
+            "securitycraft:reinforced_nether_brick_stairs",
+            "minecraft:nether_brick_stairs",
+        ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
         if to_reinforced {
@@ -1352,6 +1356,9 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
         "minecraft:mossy_stone_brick_stairs"
         | "securitycraft:reinforced_mossy_stone_brick_stairs" => &CONVERTED_PROPERTIES,
         "minecraft:mud_brick_stairs" | "securitycraft:reinforced_mud_brick_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:nether_brick_stairs" | "securitycraft:reinforced_nether_brick_stairs" => {
             &CONVERTED_PROPERTIES
         }
         "minecraft:oak_fence_gate" | "securitycraft:reinforced_oak_fence_gate" => {
@@ -4872,6 +4879,43 @@ mod tests {
         );
         assert_eq!(
             converted_properties("securitycraft:reinforced_mud_brick_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_nether_brick_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:nether_brick_stairs", true),
+            Some("securitycraft:reinforced_nether_brick_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_nether_brick_stairs", false),
+            Some("minecraft:nether_brick_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_nether_brick_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:nether_brick_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_nether_brick_stairs"
+            ),
+            "securitycraft:reinforced_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_nether_brick_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:nether_brick_stairs"
+            ),
+            "minecraft:nether_brick_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_nether_brick_stairs"),
             &["facing", "half", "shape", "waterlogged"][..]
         );
     }

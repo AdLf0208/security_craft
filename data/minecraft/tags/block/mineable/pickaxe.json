@@ -78,6 +78,7 @@
     "securitycraft:reinforced_mangrove_stairs",
     "securitycraft:reinforced_mossy_cobblestone_stairs",
     "securitycraft:reinforced_mossy_stone_brick_stairs",
-    "securitycraft:reinforced_mud_brick_stairs"
+    "securitycraft:reinforced_mud_brick_stairs",
+    "securitycraft:reinforced_nether_brick_stairs"
   ]
 }
