@@ -17858,3 +17858,114 @@ Assertion (phase 100): place `minecraft:polished_granite_stairs[facing=east,half
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_polished_granite_stairs[…same four…]` parsed ctl block;
 `SELFTEST=polished-granite-stairs` inverts waterlogged EXIT:1; phases 99/98/97/96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.
+
+## Slice 91 — the polished granite stairs pair copying facing, half, shape and waterlogged — 0.2.91
+
+**Slice.** Slice 90's Next slice: the polished granite stairs pair
+(`reinforced_polished_granite_stairs` -> `minecraft:polished_granite_stairs`), gate-green at pin
+`7ec3f5b`, on the released launcher 0.2.110 (primary; override unused). Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.** Non-plain isolation recorded at the gate:
+`reinforced_granite_stairs` (carried plain pair) is a distinct jar id; only the polished_granite_
+id is in scope.
+[`polishedgraniteestairs-inventory.log`](../../_shared/evidence/securitycraft/polishedgraniteestairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `0fa94c5994858b6ba10bc88b3f154e1763dcf5677aed2b800f71a7dea90431ab`, straight
+`5428598aab81bcd8e98a569e7358950924387643da71f7fdb334f0572dacd340`, inner
+`79d5690e710a7ec769b088522cb2f4d1c21cb6c0b6230c6c948a33ef49c68b65`, outer
+`8c78317be6031c562639f1f1c0cbaa994d381f6265a7877b3574704284d5b9ee`, item model
+`6929c1abedcdb6b4481ee38d9e159be38654c5a68c71fdb6838dd88158215ca4`, loot
+`feb421252edb7189d380bfd3ce9b0e911ed96c77235bf3ae9260d7b1c2d676c8`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/polished_granite`; no jar-own `securitycraft:polished_granite_stairs` (lang
+None; recipes result in the reinforced id) -> vanilla `minecraft:polished_granite_stairs`; 26.3
+schema facing by half by shape by waterlogged, **80 states**; vanilla hardness 1.5, requires tool;
+`ReinforcedStairsBlock` declares its own WATERLOGGED -> copy all four. 77 carried before,
+**443 remaining after** (78 carried).
+
+**Red.** Two tests against the 77-pair table, forwarded: 222 passed / 2 failed, exit 101
+(`polishedgraniteestairs-red.log`). **Green:** PAIRS 77 -> 78, `converted_properties` polished
+granite arm, item bound (`ReinforcedItem`), eight content entries (jar files byte-identical, shas
+= gate; 26.3 item definition; block declaration on `minecraft:polished_granite_stairs` at hardness
+1.5), lang/creative-tab/pickaxe-tag entries, harness phase 100, bump 0.2.91 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.91)
+
+Queue checked before placement (5/5 running, 16–18 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH). Launcher per exact step+leg: forwarded
+attempt logged first, then scoped-local on the **released 0.2.110** — no override used.
+
+| Check | Result |
+|---|---|
+| Red | 222 passed / 2 failed, exit 101 (`polishedgraniteestairs-red.log`) |
+| `cargo test --offline` | **224 passed** forwarded (`polishedgraniteestairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`polishedgraniteestairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **368,542 B, sha256 `81ac3ad862b93e4d6144690539da2c85621a9f78f00f2dd2bc28b66035a0357a`**, 798 entries (`polishedgraniteestairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.91 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`polishedgraniteestairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (released 0.2.110) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-0543e8edceb0 built`, 0.2.91, EXIT 0, no override (`polishedgraniteestairs-launcher-released.log`) |
+| In-game phases 1-100 (released) | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-polishedgraniteestairs-default.log`): phase 100 parsed exact (below), phases 99/98/97/96/95/94/93/92/91/90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=polished-granite-stairs` (released) | **FAIL + EXIT:1** at phase 100 (`securitycraft-e2e/e2e-7ec3f5b-selftest-polishedgraniteestairs.log`) |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **245/245 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 100 quoted from the default leg:
+
+```
+vanilla polished granite stairs before: minecraft:polished_granite_stairs / minecraft:polished_granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the polished granite stairs conversion: playing
+polished granite stairs after the reinforcer: securitycraft:reinforced_polished_granite_stairs / securitycraft:reinforced_polished_granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-polished-granite-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_polished_granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 100: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-70.log`. Launcher per leg: build + both e2e legs released 0.2.110
+(`ports/_shared/bin/launcher-0.2.110/` via `launcher-game.sh`); override unused.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_polished_granite_stairs -> minecraft:polished_granite_stairs conversion | tested — phase 100 in game at 7ec3f5b on released launcher, inverted by SELFTEST=polished-granite-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 100 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-99 same leg | tested — phases 1-100 green at 7ec3f5b |
+| remaining reinforced family | not ported — 443 of 521 remain (78 carried) |
+
+Package: `securitycraft.hmod` 0.2.91, 368,542 B, SHA-256
+`81ac3ad862b93e4d6144690539da2c85621a9f78f00f2dd2bc28b66035a0357a`, 798 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.91)
+
+> The polished granite stairs pair is carried and proven in game at pin 7ec3f5b on the released
+> launcher 0.2.110: the jar forty-variant blockstate, straight, inner and outer meshes and item model
+> byte-for-byte (zero builtin/entity, parents into the carried reinforced stair parents), a
+> seventy-eighth conversion pair copying facing, half, shape and waterlogged (26.3
+> minecraft:polished_granite_stairs declares facing by half by shape by waterlogged, eighty states,
+> and ReinforcedStairsBlock declares its own WATERLOGGED), and the block item bound to the reinforced
+> item part. Only the polished_granite_ id is carried here; the plain granite id is distinct.
+> Phase 100 converts a placed
+> minecraft:polished_granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_polished_granite_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=polished-granite-stairs; phases 99, 98, 97, 96, 95, 94,
+> 93, 92, 91, 90, 89, 88, 87, 86, 85-54 and all earlier phases stay green in the same leg. Version 0.2.91.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **prismarine brick stairs pair** (`reinforced_prismarine_brick_stairs` ->
+`minecraft:prismarine_brick_stairs`), next after polished granite (78/521 carried, 443 remaining;
+this slice's gate inventory lists it first among remaining stairs). Tier deep, same four-property
+shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into carried stair
+parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3 schema/count
+re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer needed. Launcher
+released 0.2.110 primary; log released/forwarded attempt first per exact step+leg, pin-built
+override only on fresh refusal; queue-check per step.
+
+Assertion (phase 101): place `minecraft:prismarine_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_prismarine_brick_stairs[…same four…]` parsed ctl block;
+`SELFTEST=prismarine-brick-stairs` inverts waterlogged EXIT:1; phases 100/99/98/97/96/95/94/93/92/91/90/89/88/87/86/85-54 green same leg.
