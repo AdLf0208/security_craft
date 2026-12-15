@@ -16973,3 +16973,110 @@ Assertion (phase 92): place `minecraft:mud_brick_stairs[facing=east,half=top,sha
 owner-interact convert menu-closed (screen playing), assert
 `securitycraft:reinforced_mud_brick_stairs[…same four…]` parsed ctl block;
 `SELFTEST=mud-brick-stairs` inverts waterlogged EXIT:1; phases 91/90/89/88/87/86/85-54 green same leg.
+
+## Slice 83 — the mud brick stairs pair copying facing, half, shape and waterlogged — 0.2.83
+
+**Slice.** Slice 82's Next slice: the mud brick stairs pair
+(`reinforced_mud_brick_stairs` -> `minecraft:mud_brick_stairs`), gate-green at pin `7ec3f5b`.
+Class content, tier deep.
+
+**Gate first — COUNTERPART verdict: vanilla.**
+[`mudbrickstairs-inventory.log`](../../_shared/evidence/securitycraft/mudbrickstairs-inventory.log):
+jar blockstate (40 variants), straight/inner/outer meshes, item model and loot byte-for-byte
+(blockstate `db39dc6b14affd5cc5b98647eebd3f2c4c11961a0219e2989503cc56aa64026e`, straight
+`0532fe888f377a5863a4e095cf335d14c2c5f5f49e5cbc603df33e2e9526cfdb`, inner
+`f74c40aef5aeb8cee2526608aa4b682482792c2b28ae42b8138f95033e0460ea`, outer
+`d2d1078b116a48ed76af61032f3933924172cb1c1d499db073566e33f143cac3`, item model
+`7cbb568f02ce0606827c2bda323c3e6708223140014b2639d96e6ae9ac004951`, loot
+`945f2a9cb4feed9be904f135a736d68fa67b83b1cade68bc4538617a246ca242`); zero builtin/entity (0/10);
+parents into the carried reinforced stair parents byte-identical; textures
+`minecraft:block/mud_bricks`; no jar-own `securitycraft:mud_brick_stairs` (lang None; recipes
+result in the reinforced id) -> vanilla `minecraft:mud_brick_stairs`; 26.3 schema facing by half
+by shape by waterlogged, **80 states**; vanilla hardness 1.5, requires tool;
+`ReinforcedStairsBlock` declares its own WATERLOGGED -> copy all four. 69 carried before,
+**451 remaining after** (70 carried).
+
+**Red.** Two tests against the 69-pair table, forwarded: 206 passed / 2 failed, exit 101
+(`mudbrickstairs-red.log`). **Green:** PAIRS 69 -> 70, `converted_properties` mud brick arm, item
+bound (`ReinforcedItem`), eight content entries (jar files byte-identical, shas = gate; 26.3 item
+definition; block declaration on `minecraft:mud_brick_stairs` at hardness 1.5),
+lang/creative-tab/pickaxe-tag entries, harness phase 92, bump 0.2.83 (unused verified).
+
+### Verification (pin 7ec3f5b, 0.2.83)
+
+Queue checked before placement (5/5 running, 16–18 waiting; no securitycraft orphan). Compile steps
+forwarded first (BUILD_LOCAL unset, bare cargo via PATH); launcher forwarded exit 127 fresh, then
+scoped-local override legs (per exact step+leg licensing; SELFTEST leg forwarded attempt logged
+separately).
+
+| Check | Result |
+|---|---|
+| Red | 206 passed / 2 failed, exit 101 (`mudbrickstairs-red.log`) |
+| `cargo test --offline` | **208 passed** forwarded (`mudbrickstairs-test.log`) |
+| fmt + clippy -D warnings | exit 0 forwarded (`mudbrickstairs-lint.log`) |
+| `cargo horizon-mod build` x2 | byte-identical **343,875 B, sha256 `9714749199a7814e1141c2f992300528c10c9d7eb2efbde1cfdcac1694570f90`**, 734 entries (`mudbrickstairs-build{1,2}.log`) |
+| check + fits (forwarded, full hash) | `0.2.83 (native-mod, format native-1/7ec3f5b.../e59da909..., for 26.3)`, `7ec3f5b made for`, CHECK_EXIT:0 FITS_EXIT:0 (`mudbrickstairs-check-fits-forwarded.log`) |
+| verify-sdk-package / recipe types | 1/1 EXIT 0 / ok EXIT 0 |
+| Launcher build (override) | `Compiling securitycraft (1 of 1)`, `native-7ec3f5b-d74d5246a325 built`, 0.2.83, EXIT 0 (`mudbrickstairs-launcher-build.log`) |
+| In-game phases 1-92 | **PASS + EXIT:0** (`securitycraft-e2e/e2e-7ec3f5b-mudbrickstairs-default.log`): phase 92 parsed exact (below), phases 91/90/89/88/87/86/85-54 + phase 56 `/me` witness green same leg |
+| `SELFTEST=mud-brick-stairs` | **FAIL + EXIT:1** at phase 92 (`securitycraft-e2e/e2e-7ec3f5b-selftest-mudbrickstairs.log`); forwarded attempt for this exact leg logged exit 1 first (`mudbrickstairs-selftest-forwarded.log`), then scoped-local override |
+| Acceptance gates | check-slice exit 0; check-e2e-logs securitycraft 115/115 exit 0; securitycraft-e2e **229/229 exit 0** incl. the two new logs; skills PASS; verify re-run after notes |
+
+Phase 92 quoted from the default leg:
+
+```
+vanilla mud brick stairs before: minecraft:mud_brick_stairs / minecraft:mud_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+screen before the mud brick stairs conversion: playing
+mud brick stairs after the reinforcer: securitycraft:reinforced_mud_brick_stairs / securitycraft:reinforced_mud_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]
+PASS-mud-brick-stairs: ... (full line in log)
+EXIT:0
+```
+
+SELFTEST quoted: actual state `securitycraft:reinforced_mud_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`, EXIT:1.
+No screenshot for phase 92: parsed ctl block claims, stated explicitly. Tidy: truncated capture
+renamed `slot-default-capture-62.log`.
+
+### Coverage added by this slice
+
+| Family | Status |
+|---|---|
+| securitycraft:reinforced_mud_brick_stairs -> minecraft:mud_brick_stairs conversion | tested — phase 92 in game at 7ec3f5b, inverted by SELFTEST=mud-brick-stairs |
+| facing/half/shape/waterlogged copied | tested — phase 92 parsed; two unit tests |
+| reverse conversion | unit test |
+| phases 54-91 same leg | tested — phases 1-92 green at 7ec3f5b |
+| remaining reinforced family | not ported — 451 of 521 remain (70 carried) |
+
+Package: `securitycraft.hmod` 0.2.83, 343,875 B, SHA-256
+`9714749199a7814e1141c2f992300528c10c9d7eb2efbde1cfdcac1694570f90`, 734 entries. Publishable:
+**yes** (orchestrator publishes).
+
+### Changelog (0.2.83)
+
+> The mud brick stairs pair is carried and proven in game at pin 7ec3f5b: the jar forty-variant
+> blockstate, straight, inner and outer meshes and item model byte-for-byte (zero builtin/entity,
+> parents into the carried reinforced stair parents), a seventieth conversion pair copying facing,
+> half, shape and waterlogged (26.3 minecraft:mud_brick_stairs declares facing by half by shape by
+> waterlogged, eighty states, and ReinforcedStairsBlock declares its own WATERLOGGED), and the block
+> item bound to the reinforced item part. Phase 92 converts a placed
+> minecraft:mud_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] to
+> securitycraft:reinforced_mud_brick_stairs with all four properties copied (owner gameplay
+> interact, menu closed), inverted by SELFTEST=mud-brick-stairs; phases 91, 90, 89, 88, 87, 86,
+> 85-54 and all earlier phases stay green in the same leg. Version 0.2.83.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+Family: the **nether brick stairs pair** (`reinforced_nether_brick_stairs` ->
+`minecraft:nether_brick_stairs`), next after mud brick (70/521 carried, 451 remaining; this
+slice's gate inventory lists it first among remaining stairs). Tier deep, same four-property
+shape. Gate first: jar inventory sha-recorded, zero builtin/entity, parents into carried stair
+parents, counterpart re-derived (vanilla expected, verify not jar-own), 26.3 schema/count
+re-derived, WATERLOGGED from artefact+schema; `blocked(<symbol>)` if renderer needed. Launcher:
+released 0.2.110 is calls-tolerant per the pin ruling — still log the released/forwarded attempt
+first per exact step+leg, then the pin-built override scoped-local if refused; queue-check per step.
+
+Assertion (phase 93): place `minecraft:nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]`,
+owner-interact convert menu-closed (screen playing), assert
+`securitycraft:reinforced_nether_brick_stairs[…same four…]` parsed ctl block;
+`SELFTEST=nether-brick-stairs` inverts waterlogged EXIT:1; phases 92/91/90/89/88/87/86/85-54 green same leg.

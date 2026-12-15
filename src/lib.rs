@@ -827,6 +827,8 @@ impl Hooks for Mod {
         r.item_part(mossy_cobblestone_stairs, ReinforcedItem);
         let mossy_stone_brick_stairs = r.item_key(support::REINFORCED_MOSSY_STONE_BRICK_STAIRS);
         r.item_part(mossy_stone_brick_stairs, ReinforcedItem);
+        let mud_brick_stairs = r.item_key(support::REINFORCED_MUD_BRICK_STAIRS);
+        r.item_part(mud_brick_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
