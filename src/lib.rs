@@ -833,6 +833,8 @@ impl Hooks for Mod {
         r.item_part(nether_brick_stairs, ReinforcedItem);
         let oxidized_cut_copper_stairs = r.item_key(support::REINFORCED_OXIDIZED_CUT_COPPER_STAIRS);
         r.item_part(oxidized_cut_copper_stairs, ReinforcedItem);
+        let polished_andesite_stairs = r.item_key(support::REINFORCED_POLISHED_ANDESITE_STAIRS);
+        r.item_part(polished_andesite_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
