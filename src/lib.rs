@@ -848,6 +848,8 @@ impl Hooks for Mod {
         r.item_part(polished_granite_stairs, ReinforcedItem);
         let prismarine_brick_stairs = r.item_key(support::REINFORCED_PRISMARINE_BRICK_STAIRS);
         r.item_part(prismarine_brick_stairs, ReinforcedItem);
+        let prismarine_stairs = r.item_key(support::REINFORCED_PRISMARINE_STAIRS);
+        r.item_part(prismarine_stairs, ReinforcedItem);
         // The block-scoped conversion for the click-consuming pairs: both ids
         // of each pair answer to the held tool before their own use consumes
         // the click (a fence or wall recalculates its connections on use).
