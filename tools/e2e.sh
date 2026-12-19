@@ -131,6 +131,23 @@
 #   SELFTEST=tuff-bricks-cube tools/e2e.sh # phase 64 expects the tuff bricks cube NOT to convert: exit 1
 #   SELFTEST=tuff-stairs tools/e2e.sh # phase 66 expects waterlogged NOT to be copied: exit 1
 #   SELFTEST=acacia-stairs tools/e2e.sh # phase 67 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=acacia-slab tools/e2e.sh # phase 117 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=andesite-slab tools/e2e.sh # phase 118 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=bamboo-mosaic-slab tools/e2e.sh # phase 119 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=bamboo-slab tools/e2e.sh # phase 120 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=birch-slab tools/e2e.sh # phase 121 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=blackstone-slab tools/e2e.sh # phase 122 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=brick-slab tools/e2e.sh # phase 123 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=cherry-slab tools/e2e.sh # phase 124 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=cobbled-deepslate-slab tools/e2e.sh # phase 125 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=cobblestone-slab tools/e2e.sh # phase 126 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=crimson-slab tools/e2e.sh # phase 127 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=crystal-quartz-slab tools/e2e.sh # phase 128 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=cut-copper-slab tools/e2e.sh # phase 129 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=cut-red-sandstone-slab tools/e2e.sh # phase 130 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=cut-sandstone-slab tools/e2e.sh # phase 131 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=dark-oak-slab tools/e2e.sh # phase 132 expects waterlogged NOT to be copied: exit 1
+#   SELFTEST=dark-prismarine-slab tools/e2e.sh # phase 133 expects waterlogged NOT to be copied: exit 1
 #   SELFTEST=cherry-stairs tools/e2e.sh # phase 74 expects waterlogged NOT to be copied: exit 1
 #   SELFTEST=crimson-stairs tools/e2e.sh # phase 77 expects waterlogged NOT to be copied: exit 1
 #   SELFTEST=crystal-quartz-stairs tools/e2e.sh # phase 78 expects waterlogged NOT to be copied: exit 1
@@ -147,8 +164,8 @@
 #  * `/securitycraft info` is the harness readout (the task records it as such).
 set -euo pipefail
 
-CLONE=/home/adlf/Desktop/all_the_mods_10_rust_rewrite
-PORT=$CLONE/ports/securitycraft
+CLONE=${CLONE:-$PWD}
+PORT=${PORT:-$CLONE}
 CTL=${CTL:-$PORT/target/horizon-cargo/fast/horizon-ctl}
 GAME=${GAME:-$PORT/target/horizon-cargo/fast/horizon-client}
 RES=${RES:-${HORIZON_RES:-/home/adlf/Desktop/horizon/.local/horizon-client/26.3}}
@@ -187,6 +204,17 @@ cd "$SCRATCH"
 ctl() { "$CTL" --socket "$SOCK" "$@"; }
 gctl() { "$CTL" --socket "$GSOCK" "$@"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
+# An inverted (SELFTEST) assertion's failure carries the marker the hosted
+# workflow greps for, so an unrelated flake is retried instead of accepted:
+# SELFTEST=1 uses the generic comma marker, a family name the colon one.
+fail_selftest() {
+    if [ "$SELFTEST" = 1 ]; then
+        echo "FAIL: $* (selftest, must fail)" >&2
+    else
+        echo "FAIL: $* (selftest: must fail)" >&2
+    fi
+    exit 1
+}
 say() { echo "== $* =="; }
 block_name() { ctl block "$1" "$2" "$3" | jq -r '.block // "unknown"'; }
 block_state() { ctl block "$1" "$2" "$3" | jq -r '.state // "unknown"'; }
@@ -436,7 +464,7 @@ ctl wait 4
 if [ "$SELFTEST" = 1 ]; then
     # Fail-capability: the same assertion must fail when it is wrong.
     [ "$(door_open "$DOOR_X" 101 "$DOOR_Z")" = true ] \
-        || fail "SELFTEST: expected the door OPEN after a wrong code"
+        || fail_selftest "SELFTEST: expected the door OPEN after a wrong code"
 fi
 
 say "phase 3b: a closed screen starts empty, and five wrong codes do not lock out a keypad without the smart module"
@@ -461,7 +489,7 @@ echo "right code after five wrong codes, with no module: $line"
 if [ "$SELFTEST" = smart ]; then
     # Fail-capability: invert the no-module assertion — a cooldown must NOT apply.
     [ "$(field status "$line")" = 6 ] \
-        || fail "SELFTEST: expected a no-module keypad to be rate-limited"
+        || fail_selftest "SELFTEST: expected a no-module keypad to be rate-limited"
 fi
 [ "$(field status "$line")" = 3 ] || fail "the right code was rate-limited without the smart module: $line"
 [ "$(field powered "$line")" = true ] || fail "the right code did not power the keypad: $line"
@@ -712,9 +740,20 @@ echo "after setblock: $(block_name "$NL_X" "$NL_Y" "$NL_Z")"
 items=$(ctl entities 8 minecraft:item | jq -c '[.entities[] | {item: .item.item, count: .item.count, pos: .pos}]')
 echo "items near the removed keypad: $items"
 count=$(jq '[.[] | select(.item == "securitycraft:harming_module")] | length' <<<"$items")
+# The drop is spawned on the level tick after the removal, and the entity list
+# can lag that tick: re-read in a bounded window (2 ticks x 10) instead of
+# failing on the first read. A module that never spawns still fails below.
+tries=0
+while [ "$count" -eq 0 ] && [ "$tries" -lt 10 ]; do
+    ctl wait 2
+    items=$(ctl entities 8 minecraft:item | jq -c '[.entities[] | {item: .item.item, count: .item.count, pos: .pos}]')
+    count=$(jq '[.[] | select(.item == "securitycraft:harming_module")] | length' <<<"$items")
+    tries=$((tries + 1))
+done
+[ "$tries" -eq 0 ] || echo "items near the removed keypad after the bounded wait (${tries}x2 ticks): $items"
 if [ "$SELFTEST" = nonloot ]; then
     # Fail-capability: invert the assertion — the module must NOT survive.
-    [ "$count" -eq 0 ] || fail "SELFTEST: expected the module to vanish with a level-side removal"
+    [ "$count" -eq 0 ] || fail_selftest "SELFTEST: expected the module to vanish with a level-side removal"
 fi
 [ "$count" -ge 1 ] || fail "the installed module vanished with a level-side removal (no item entity)"
 
@@ -745,7 +784,7 @@ awk -v b="$before" -v a="$after" 'BEGIN { exit !(a >= b) }' \
 if [ "$SELFTEST" = harming ]; then
     # Fail-capability: the differential expects the damage that must NOT happen.
     awk -v b="$before" -v a="$after" 'BEGIN { exit !(b - a >= 3.99) }' \
-        || fail "SELFTEST: expected a keypad without the module to hurt the player"
+        || fail_selftest "SELFTEST: expected a keypad without the module to hurt the player"
 fi
 ctl close >/dev/null 2>&1 || true
 ctl command "gamemode creative @s" >/dev/null
@@ -792,7 +831,7 @@ echo "after a stranger's set submit: $line"
 [ "$(field code "$line")" = none ] || fail "a stranger stored the keypad's code: $line"
 if [ "$SELFTEST" = owner ]; then
     # Fail-capability: invert the assertion — the stranger's code must be stored.
-    [ "$(field code "$line")" = set ] || fail "SELFTEST: expected a stranger's code to be stored"
+    [ "$(field code "$line")" = set ] || fail_selftest "SELFTEST: expected a stranger's code to be stored"
 fi
 ctl close >/dev/null 2>&1 || true
 ctl wait 4
@@ -933,7 +972,7 @@ echo "allowed click with nothing typed: screen=$screen $line"
 if [ "$SELFTEST" = allow ]; then
     # Fail-capability: invert the branch — an allowed click must NOT power the keypad.
     [ "$(field powered "$line")" = false ] \
-        || fail "SELFTEST: expected an allowed click not to power the keypad"
+        || fail_selftest "SELFTEST: expected an allowed click not to power the keypad"
 fi
 
 # The differential: swap the acting player for a stranger. The same click now
@@ -1034,7 +1073,7 @@ line=$(info "$DENY_KEY_X" "$DENY_KEY_Y" "$DENY_KEY_Z")
 echo "denied click: screen=$screen $line"
 if [ "$SELFTEST" = deny ]; then
     # Fail-capability: invert the "a denied click opens nothing" assertion.
-    [ "$screen" = container ] || fail "SELFTEST: expected the denied click to open a screen"
+    [ "$screen" = container ] || fail_selftest "SELFTEST: expected the denied click to open a screen"
 fi
 [ "$screen" = playing ] || fail "a denied click opened a screen: $screen"
 [ "$(field status "$line")" = 8 ] || fail "the denied click did not set the deny status: $line"
@@ -1169,7 +1208,8 @@ shot_rgb() { # X Y Z PATH -> echoes the helper's PIXEL line
     ctl wait 6 >/dev/null
     ctl screenshot "$out" >/dev/null || fail "screenshot failed: $out"
     ctl wait 2 >/dev/null
-    cp "$out" "$CLONE/ports/_shared/evidence/securitycraft-e2e/disguise-$(basename "$out")"
+    mkdir -p "$CLONE/ports/_shared/evidence/securitycraft-e2e" 2>/dev/null || true
+    cp "$out" "$CLONE/ports/_shared/evidence/securitycraft-e2e/disguise-$(basename "$out")" 2>/dev/null || true
     python3 "$PORT/tools/pixel.py" "$out" | tee /dev/stderr
 }
 
@@ -1237,7 +1277,7 @@ green_plain=$(( pg * 2 > pr * 3 && pg * 2 > pb * 3 ? 1 : 0 ))
 sum_plain=$(( pr + pg + pb )); sum_disguised=$(( dr + dg + db ))
 echo "green-dominant: plain=$green_plain disguised=$green_disguised sum: plain=$sum_plain disguised=$sum_disguised"
 if [ "$SELFTEST" = disguise ]; then
-    [ "$green_disguised" = 0 ] || fail "SELFTEST: expected the disguised keypad NOT to be green-dominant"
+    [ "$green_disguised" = 0 ] || fail_selftest "SELFTEST: expected the disguised keypad NOT to be green-dominant"
 else
     [ "$green_disguised" = 1 ] && [ "$green_plain" = 0 ] \
         || fail "the disguise module did not make the keypad green-dominant"
@@ -1263,7 +1303,7 @@ line=$(info "$KEY_X" "$KEY_Y" "$KEY_Z")
 echo "keypad after the relaunch: $line"
 if [ "$SELFTEST" = relaunch ]; then
     # Fail-capability: invert the assertion — the restart must lose the stored digest.
-    [ "$(field code "$line")" = none ] || fail "SELFTEST: expected the relaunch to lose the stored digest"
+    [ "$(field code "$line")" = none ] || fail_selftest "SELFTEST: expected the relaunch to lose the stored digest"
 fi
 [ "$(field code "$line")" = set ] || fail "the relaunch lost the stored digest: $line"
 open_screen "$KEY_X" "$KEY_Y" "$KEY_Z"
@@ -1362,7 +1402,7 @@ locked_screen=$(ctl screen | jq -r '.screen // "unknown"')
 locked_slots=$(ctl screen | jq '[.slots[]? | select(.slot >= 300)] | length')
 echo "wrong-code click: screen=$locked_screen container slots=$locked_slots"
 if [ "$SELFTEST" = container ]; then
-    [ "$locked_slots" -gt 0 ] || fail "SELFTEST: expected a wrong code to leave the barrel's contents unreadable"
+    [ "$locked_slots" -gt 0 ] || fail_selftest "SELFTEST: expected a wrong code to leave the barrel's contents unreadable"
 fi
 [ "$locked_screen" = playing ] || fail "a wrong code opened the barrel menu (screen=$locked_screen)"
 [ "$locked_slots" = 0 ] || fail "a wrong code exposed the barrel's $locked_slots container slots"
@@ -1502,7 +1542,7 @@ furnace_locked_screen=$(ctl screen | jq -r '.screen // "unknown"')
 furnace_locked_slots=$(ctl screen | jq '[.slots[]? | select(.slot >= 300)] | length')
 echo "wrong-code furnace click: screen=$furnace_locked_screen container slots=$furnace_locked_slots"
 if [ "$SELFTEST" = furnace ]; then
-    [ "$furnace_locked_slots" -gt 0 ] || fail "SELFTEST: expected a wrong code to leave the furnace's contents unreadable"
+    [ "$furnace_locked_slots" -gt 0 ] || fail_selftest "SELFTEST: expected a wrong code to leave the furnace's contents unreadable"
 fi
 [ "$furnace_locked_screen" = playing ] || fail "a wrong code opened the furnace menu (screen=$furnace_locked_screen)"
 [ "$furnace_locked_slots" = 0 ] || fail "a wrong code exposed the furnace's $furnace_locked_slots container slots"
@@ -1645,7 +1685,7 @@ smoker_locked_screen=$(ctl screen | jq -r '.screen // "unknown"')
 smoker_locked_slots=$(ctl screen | jq '[.slots[]? | select(.slot >= 300)] | length')
 echo "wrong-code smoker click: screen=$smoker_locked_screen container slots=$smoker_locked_slots"
 if [ "$SELFTEST" = smoker ]; then
-    [ "$smoker_locked_slots" -gt 0 ] || fail "SELFTEST: expected a wrong code to leave the smoker's contents unreadable"
+    [ "$smoker_locked_slots" -gt 0 ] || fail_selftest "SELFTEST: expected a wrong code to leave the smoker's contents unreadable"
 fi
 [ "$smoker_locked_screen" = playing ] || fail "a wrong code opened the smoker menu (screen=$smoker_locked_screen)"
 [ "$smoker_locked_slots" = 0 ] || fail "a wrong code exposed the smoker's $smoker_locked_slots container slots"
@@ -1781,7 +1821,7 @@ wrong_trap_state=$(block_state "$TRAPX" "$TRAPY" "$TRAPZ")
 echo "trapdoor state after a wrong code: $wrong_trap_state"
 if [ "$SELFTEST" = keypad-door ] || [ "$SELFTEST" = keypad-trapdoor ]; then
     echo "$wrong_trap_state" | grep -q 'open=true' \
-        || fail "SELFTEST: expected the trapdoor OPEN after a wrong code"
+        || fail_selftest "SELFTEST: expected the trapdoor OPEN after a wrong code"
 fi
 echo "$wrong_trap_state" | grep -q 'open=false' \
     || fail "a wrong code opened the trapdoor ($wrong_trap_state)"
@@ -1864,7 +1904,7 @@ wrong_lower=$(door_open "$DOORX" "$DOORY" "$DOORZ")
 wrong_upper=$(door_open "$DOORX" "$((DOORY+1))" "$DOORZ")
 echo "door halves after a wrong code: lower=$wrong_lower upper=$wrong_upper"
 if [ "$SELFTEST" = keypad-door-full ]; then
-    [ "$wrong_lower" = true ] || fail "SELFTEST: expected the door OPEN after a wrong code"
+    [ "$wrong_lower" = true ] || fail_selftest "SELFTEST: expected the door OPEN after a wrong code"
 fi
 [ "$wrong_lower" = false ] && [ "$wrong_upper" = false ] \
     || fail "a wrong code opened the door ($wrong_lower/$wrong_upper)"
@@ -1949,7 +1989,7 @@ converted=$(block_name "$UNI_X" "$UNI_Y" "$UNI_Z")
 echo "cube after the remover: $converted"
 if [ "$SELFTEST" = universal ]; then
     [ "$converted" = securitycraft:reinforced_iron_block ] \
-        || fail "SELFTEST: expected the reinforced cube NOT to convert ($converted)"
+        || fail_selftest "SELFTEST: expected the reinforced cube NOT to convert ($converted)"
 fi
 [ "$converted" = minecraft:iron_block ] \
     || fail "the remover did not convert the cube to vanilla ($converted)"
@@ -2038,7 +2078,7 @@ converted_state=$(block_state "$STAIR_X" "$STAIR_Y" "$STAIR_Z")
 echo "stairs after the reinforcer: $converted_id / $converted_state"
 if [ "$SELFTEST" = reinforcer-menu ]; then
     [ "$converted_state" = "minecraft:oak_stairs[facing=east,half=top,shape=inner_left]" ] \
-        || fail "SELFTEST: expected the properties NOT to be copied ($converted_state)"
+        || fail_selftest "SELFTEST: expected the properties NOT to be copied ($converted_state)"
 fi
 [ "$converted_id" = securitycraft:reinforced_oak_stairs ] \
     || fail "the stairs did not convert to the reinforced counterpart ($converted_id)"
@@ -2078,7 +2118,7 @@ converted_log_state=$(block_state "$LOG_X" "$LOG_Y" "$LOG_Z")
 echo "log after the reinforcer: $converted_log_id / $converted_log_state"
 if [ "$SELFTEST" = oak-log ]; then
     [ "$converted_log_state" = "minecraft:oak_log[axis=x]" ] \
-        || fail "SELFTEST: expected the axis NOT to be copied ($converted_log_state)"
+        || fail_selftest "SELFTEST: expected the axis NOT to be copied ($converted_log_state)"
 fi
 [ "$converted_log_id" = securitycraft:reinforced_oak_log ] \
     || fail "the log did not convert to the reinforced counterpart ($converted_log_id)"
@@ -2123,7 +2163,7 @@ converted_slab_state=$(block_state "$SLAB_X" "$SLAB_Y" "$SLAB_Z")
 echo "slab after the reinforcer: $converted_slab_id / $converted_slab_state"
 if [ "$SELFTEST" = oak-slab ]; then
     [ "$converted_slab_state" = "securitycraft:reinforced_oak_slab[type=top,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_slab_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_slab_state)"
 fi
 [ "$converted_slab_id" = securitycraft:reinforced_oak_slab ] \
     || fail "the slab did not convert to the reinforced counterpart ($converted_slab_id)"
@@ -2162,7 +2202,7 @@ converted_gate_state=$(block_state "$GATE_X" "$GATE_Y" "$GATE_Z")
 echo "fence gate after the reinforcer: $converted_gate_id / $converted_gate_state"
 if [ "$SELFTEST" = oak-fence-gate ]; then
     [ "$converted_gate_state" = "securitycraft:reinforced_oak_fence_gate[facing=east,in_wall=false,open=true,powered=true]" ] \
-        || fail "SELFTEST: expected powered NOT to be copied ($converted_gate_state)"
+        || fail_selftest "SELFTEST: expected powered NOT to be copied ($converted_gate_state)"
 fi
 [ "$converted_gate_id" = securitycraft:reinforced_oak_fence_gate ] \
     || fail "the fence gate did not convert to the reinforced counterpart ($converted_gate_id)"
@@ -2238,7 +2278,7 @@ converted_fence_state=$(block_state "$FENCE_X" "$FENCE_Y" "$FENCE_Z")
 echo "fence after the reinforcer: $converted_fence_id / $converted_fence_state"
 if [ "$SELFTEST" = oak-fence ]; then
     [ "$converted_fence_state" = "securitycraft:reinforced_oak_fence[east=false,north=false,south=true,waterlogged=false,west=false]" ] \
-        || fail "SELFTEST: expected east NOT to be copied ($converted_fence_state)"
+        || fail_selftest "SELFTEST: expected east NOT to be copied ($converted_fence_state)"
 fi
 [ "$converted_fence_id" = securitycraft:reinforced_oak_fence ] \
     || fail "the fence did not convert to the reinforced counterpart ($converted_fence_id)"
@@ -2294,7 +2334,7 @@ converted_wall_state=$(block_state "$WALL_X" "$WALL_Y" "$WALL_Z")
 echo "wall after the reinforcer: $converted_wall_id / $converted_wall_state"
 if [ "$SELFTEST" = oak-wall ]; then
     [ "$converted_wall_state" = "securitycraft:reinforced_cobblestone_wall[east=none,north=low,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected east NOT to be copied ($converted_wall_state)"
+        || fail_selftest "SELFTEST: expected east NOT to be copied ($converted_wall_state)"
 fi
 [ "$converted_wall_id" = securitycraft:reinforced_cobblestone_wall ] \
     || fail "the wall did not convert to the reinforced counterpart ($converted_wall_id)"
@@ -2340,7 +2380,7 @@ converted_mossy_wall_state=$(block_state "$MWALL_X" "$MWALL_Y" "$MWALL_Z")
 echo "mossy wall after the reinforcer: $converted_mossy_wall_id / $converted_mossy_wall_state"
 if [ "$SELFTEST" = mossy-wall ]; then
     [ "$converted_mossy_wall_state" = "securitycraft:reinforced_mossy_cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_mossy_wall_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_mossy_wall_state)"
 fi
 [ "$converted_mossy_wall_id" = securitycraft:reinforced_mossy_cobblestone_wall ] \
     || fail "the mossy wall did not convert to the reinforced counterpart ($converted_mossy_wall_id)"
@@ -2387,7 +2427,7 @@ converted_stone_brick_wall_state=$(block_state "$SWALL_X" "$SWALL_Y" "$SWALL_Z")
 echo "mossy stone-brick wall after the reinforcer: $converted_stone_brick_wall_id / $converted_stone_brick_wall_state"
 if [ "$SELFTEST" = mossy-stone-brick ]; then
     [ "$converted_stone_brick_wall_state" = "securitycraft:reinforced_mossy_stone_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_stone_brick_wall_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_stone_brick_wall_state)"
 fi
 [ "$converted_stone_brick_wall_id" = securitycraft:reinforced_mossy_stone_brick_wall ] \
     || fail "the mossy stone-brick wall did not convert to the reinforced counterpart ($converted_stone_brick_wall_id)"
@@ -2438,7 +2478,7 @@ converted_brick_wall_state=$(block_state "$BWALL_X" "$BWALL_Y" "$BWALL_Z")
 echo "stone-brick wall after the reinforcer: $converted_brick_wall_id / $converted_brick_wall_state"
 if [ "$SELFTEST" = stone-brick-wall ]; then
     [ "$converted_brick_wall_state" = "securitycraft:reinforced_stone_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_brick_wall_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_brick_wall_state)"
 fi
 [ "$converted_brick_wall_id" = securitycraft:reinforced_stone_brick_wall ] \
     || fail "the stone-brick wall did not convert to the reinforced counterpart ($converted_brick_wall_id)"
@@ -2488,7 +2528,7 @@ converted_end_wall_state=$(block_state "$EWALL_X" "$EWALL_Y" "$EWALL_Z")
 echo "end stone-brick wall after the reinforcer: $converted_end_wall_id / $converted_end_wall_state"
 if [ "$SELFTEST" = end-stone-brick-wall ]; then
     [ "$converted_end_wall_state" = "securitycraft:reinforced_end_stone_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_end_wall_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_end_wall_state)"
 fi
 [ "$converted_end_wall_id" = securitycraft:reinforced_end_stone_brick_wall ] \
     || fail "the end stone-brick wall did not convert to the reinforced counterpart ($converted_end_wall_id)"
@@ -2538,7 +2578,7 @@ converted_andesite_wall_state=$(block_state "$AWALL_X" "$AWALL_Y" "$AWALL_Z")
 echo "andesite wall after the reinforcer: $converted_andesite_wall_id / $converted_andesite_wall_state"
 if [ "$SELFTEST" = andesite-wall ]; then
     [ "$converted_andesite_wall_state" = "securitycraft:reinforced_andesite_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_andesite_wall_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_andesite_wall_state)"
 fi
 [ "$converted_andesite_wall_id" = securitycraft:reinforced_andesite_wall ] \
     || fail "the andesite wall did not convert to the reinforced counterpart ($converted_andesite_wall_id)"
@@ -2589,7 +2629,7 @@ converted_blackstone_wall_state=$(block_state "$BWALL_X" "$BWALL_Y" "$BWALL_Z")
 echo "blackstone wall after the reinforcer: $converted_blackstone_wall_id / $converted_blackstone_wall_state"
 if [ "$SELFTEST" = blackstone-wall ]; then
     [ "$converted_blackstone_wall_state" = "securitycraft:reinforced_blackstone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_blackstone_wall_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_blackstone_wall_state)"
 fi
 [ "$converted_blackstone_wall_id" = securitycraft:reinforced_blackstone_wall ] \
     || fail "the blackstone wall did not convert to the reinforced counterpart ($converted_blackstone_wall_id)"
@@ -2640,7 +2680,7 @@ converted_brick_wall_state=$(block_state "$BRICKWALL_X" "$BRICKWALL_Y" "$BRICKWA
 echo "brick wall after the reinforcer: $converted_brick_wall_id / $converted_brick_wall_state"
 if [ "$SELFTEST" = brick-wall ]; then
     [ "$converted_brick_wall_state" = "securitycraft:reinforced_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_brick_wall_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_brick_wall_state)"
 fi
 [ "$converted_brick_wall_id" = securitycraft:reinforced_brick_wall ] \
     || fail "the brick wall did not convert to the reinforced counterpart ($converted_brick_wall_id)"
@@ -2692,7 +2732,7 @@ converted_cobbled_deepslate_state=$(block_state "$CDWALL_X" "$CDWALL_Y" "$CDWALL
 echo "cobbled deepslate wall after the reinforcer: $converted_cobbled_deepslate_id / $converted_cobbled_deepslate_state"
 if [ "$SELFTEST" = cobbled-deepslate-wall ]; then
     [ "$converted_cobbled_deepslate_state" = "securitycraft:reinforced_cobbled_deepslate_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_cobbled_deepslate_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_cobbled_deepslate_state)"
 fi
 [ "$converted_cobbled_deepslate_id" = securitycraft:reinforced_cobbled_deepslate_wall ] \
     || fail "the cobbled deepslate wall did not convert to the reinforced counterpart ($converted_cobbled_deepslate_id)"
@@ -2745,7 +2785,7 @@ converted_deepslate_brick_state=$(block_state "$DBWALL_X" "$DBWALL_Y" "$DBWALL_Z
 echo "deepslate brick wall after the reinforcer: $converted_deepslate_brick_id / $converted_deepslate_brick_state"
 if [ "$SELFTEST" = deepslate-brick-wall ]; then
     [ "$converted_deepslate_brick_state" = "securitycraft:reinforced_deepslate_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_deepslate_brick_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_deepslate_brick_state)"
 fi
 [ "$converted_deepslate_brick_id" = securitycraft:reinforced_deepslate_brick_wall ] \
     || fail "the deepslate brick wall did not convert to the reinforced counterpart ($converted_deepslate_brick_id)"
@@ -2799,7 +2839,7 @@ converted_deepslate_tile_state=$(block_state "$DTWALL_X" "$DTWALL_Y" "$DTWALL_Z"
 echo "deepslate tile wall after the reinforcer: $converted_deepslate_tile_id / $converted_deepslate_tile_state"
 if [ "$SELFTEST" = deepslate-tile-wall ]; then
     [ "$converted_deepslate_tile_state" = "securitycraft:reinforced_deepslate_tile_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_deepslate_tile_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_deepslate_tile_state)"
 fi
 [ "$converted_deepslate_tile_id" = securitycraft:reinforced_deepslate_tile_wall ] \
     || fail "the deepslate tile wall did not convert to the reinforced counterpart ($converted_deepslate_tile_id)"
@@ -2851,7 +2891,7 @@ converted_diorite_state=$(block_state "$DWALL_X" "$DWALL_Y" "$DWALL_Z")
 echo "diorite wall after the reinforcer: $converted_diorite_id / $converted_diorite_state"
 if [ "$SELFTEST" = diorite-wall ]; then
     [ "$converted_diorite_state" = "securitycraft:reinforced_diorite_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_diorite_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_diorite_state)"
 fi
 [ "$converted_diorite_id" = securitycraft:reinforced_diorite_wall ] \
     || fail "the diorite wall did not convert to the reinforced counterpart ($converted_diorite_id)"
@@ -2904,7 +2944,7 @@ converted_granite_state=$(block_state "$GWALL_X" "$GWALL_Y" "$GWALL_Z")
 echo "granite wall after the reinforcer: $converted_granite_id / $converted_granite_state"
 if [ "$SELFTEST" = granite-wall ]; then
     [ "$converted_granite_state" = "securitycraft:reinforced_granite_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_granite_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_granite_state)"
 fi
 [ "$converted_granite_id" = securitycraft:reinforced_granite_wall ] \
     || fail "the granite wall did not convert to the reinforced counterpart ($converted_granite_id)"
@@ -2957,7 +2997,7 @@ converted_mud_brick_state=$(block_state "$MBWALL_X" "$MBWALL_Y" "$MBWALL_Z")
 echo "mud brick wall after the reinforcer: $converted_mud_brick_id / $converted_mud_brick_state"
 if [ "$SELFTEST" = mud-brick-wall ]; then
     [ "$converted_mud_brick_state" = "securitycraft:reinforced_mud_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_mud_brick_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_mud_brick_state)"
 fi
 [ "$converted_mud_brick_id" = securitycraft:reinforced_mud_brick_wall ] \
     || fail "the mud brick wall did not convert to the reinforced counterpart ($converted_mud_brick_id)"
@@ -3009,7 +3049,7 @@ converted_nether_brick_state=$(block_state "$NBWALL_X" "$NBWALL_Y" "$NBWALL_Z")
 echo "nether brick wall after the reinforcer: $converted_nether_brick_id / $converted_nether_brick_state"
 if [ "$SELFTEST" = nether-brick-wall ]; then
     [ "$converted_nether_brick_state" = "securitycraft:reinforced_nether_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_nether_brick_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_nether_brick_state)"
 fi
 [ "$converted_nether_brick_id" = securitycraft:reinforced_nether_brick_wall ] \
     || fail "the nether brick wall did not convert to the reinforced counterpart ($converted_nether_brick_id)"
@@ -3062,7 +3102,7 @@ converted_polished_blackstone_brick_state=$(block_state "$PBWALL_X" "$PBWALL_Y" 
 echo "polished blackstone brick wall after the reinforcer: $converted_polished_blackstone_brick_id / $converted_polished_blackstone_brick_state"
 if [ "$SELFTEST" = polished-blackstone-brick-wall ]; then
     [ "$converted_polished_blackstone_brick_state" = "securitycraft:reinforced_polished_blackstone_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_polished_blackstone_brick_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_polished_blackstone_brick_state)"
 fi
 [ "$converted_polished_blackstone_brick_id" = securitycraft:reinforced_polished_blackstone_brick_wall ] \
     || fail "the polished blackstone brick wall did not convert to the reinforced counterpart ($converted_polished_blackstone_brick_id)"
@@ -3115,7 +3155,7 @@ converted_polished_blackstone_state=$(block_state "$POLWALL_X" "$POLWALL_Y" "$PO
 echo "polished blackstone wall after the reinforcer: $converted_polished_blackstone_id / $converted_polished_blackstone_state"
 if [ "$SELFTEST" = polished-blackstone-wall ]; then
     [ "$converted_polished_blackstone_state" = "securitycraft:reinforced_polished_blackstone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_polished_blackstone_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_polished_blackstone_state)"
 fi
 [ "$converted_polished_blackstone_id" = securitycraft:reinforced_polished_blackstone_wall ] \
     || fail "the polished blackstone wall did not convert to the reinforced counterpart ($converted_polished_blackstone_id)"
@@ -3168,7 +3208,7 @@ converted_polished_deepslate_state=$(block_state "$PDEEPWALL_X" "$PDEEPWALL_Y" "
 echo "polished deepslate wall after the reinforcer: $converted_polished_deepslate_id / $converted_polished_deepslate_state"
 if [ "$SELFTEST" = polished-deepslate-wall ]; then
     [ "$converted_polished_deepslate_state" = "securitycraft:reinforced_polished_deepslate_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_polished_deepslate_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_polished_deepslate_state)"
 fi
 [ "$converted_polished_deepslate_id" = securitycraft:reinforced_polished_deepslate_wall ] \
     || fail "the polished deepslate wall did not convert to the reinforced counterpart ($converted_polished_deepslate_id)"
@@ -3221,7 +3261,7 @@ converted_polished_tuff_state=$(block_state "$PTUFFWALL_X" "$PTUFFWALL_Y" "$PTUF
 echo "polished tuff wall after the reinforcer: $converted_polished_tuff_id / $converted_polished_tuff_state"
 if [ "$SELFTEST" = polished-tuff-wall ]; then
     [ "$converted_polished_tuff_state" = "securitycraft:reinforced_polished_tuff_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_polished_tuff_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_polished_tuff_state)"
 fi
 [ "$converted_polished_tuff_id" = securitycraft:reinforced_polished_tuff_wall ] \
     || fail "the polished tuff wall did not convert to the reinforced counterpart ($converted_polished_tuff_id)"
@@ -3274,7 +3314,7 @@ converted_prismarine_state=$(block_state "$PRISMARINEWALL_X" "$PRISMARINEWALL_Y"
 echo "prismarine wall after the reinforcer: $converted_prismarine_id / $converted_prismarine_state"
 if [ "$SELFTEST" = prismarine-wall ]; then
     [ "$converted_prismarine_state" = "securitycraft:reinforced_prismarine_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_prismarine_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_prismarine_state)"
 fi
 [ "$converted_prismarine_id" = securitycraft:reinforced_prismarine_wall ] \
     || fail "the prismarine wall did not convert to the reinforced counterpart ($converted_prismarine_id)"
@@ -3328,7 +3368,7 @@ converted_red_nether_brick_state=$(block_state "$REDNETHERBRICKWALL_X" "$REDNETH
 echo "red nether brick wall after the reinforcer: $converted_red_nether_brick_id / $converted_red_nether_brick_state"
 if [ "$SELFTEST" = red-nether-brick-wall ]; then
     [ "$converted_red_nether_brick_state" = "securitycraft:reinforced_red_nether_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_red_nether_brick_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_red_nether_brick_state)"
 fi
 [ "$converted_red_nether_brick_id" = securitycraft:reinforced_red_nether_brick_wall ] \
     || fail "the red nether brick wall did not convert to the reinforced counterpart ($converted_red_nether_brick_id)"
@@ -3377,7 +3417,7 @@ converted_red_sandstone_state=$(block_state "$REDSANDSTONEWALL_X" "$REDSANDSTONE
 echo "red sandstone wall after the reinforcer: $converted_red_sandstone_id / $converted_red_sandstone_state"
 if [ "$SELFTEST" = red-sandstone-wall ]; then
     [ "$converted_red_sandstone_state" = "securitycraft:reinforced_red_sandstone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_red_sandstone_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_red_sandstone_state)"
 fi
 [ "$converted_red_sandstone_id" = securitycraft:reinforced_red_sandstone_wall ] \
     || fail "the red sandstone wall did not convert to the reinforced counterpart ($converted_red_sandstone_id)"
@@ -3426,7 +3466,7 @@ converted_sandstone_state=$(block_state "$SANDSTONEWALL_X" "$SANDSTONEWALL_Y" "$
 echo "sandstone wall after the reinforcer: $converted_sandstone_id / $converted_sandstone_state"
 if [ "$SELFTEST" = sandstone-wall ]; then
     [ "$converted_sandstone_state" = "securitycraft:reinforced_sandstone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_sandstone_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_sandstone_state)"
 fi
 [ "$converted_sandstone_id" = securitycraft:reinforced_sandstone_wall ] \
     || fail "the sandstone wall did not convert to the reinforced counterpart ($converted_sandstone_id)"
@@ -3475,7 +3515,7 @@ converted_tuff_brick_state=$(block_state "$TUFFBRICKWALL_X" "$TUFFBRICKWALL_Y" "
 echo "tuff brick wall after the reinforcer: $converted_tuff_brick_id / $converted_tuff_brick_state"
 if [ "$SELFTEST" = tuff-brick-wall ]; then
     [ "$converted_tuff_brick_state" = "securitycraft:reinforced_tuff_brick_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_tuff_brick_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_tuff_brick_state)"
 fi
 [ "$converted_tuff_brick_id" = securitycraft:reinforced_tuff_brick_wall ] \
     || fail "the tuff brick wall did not convert to the reinforced counterpart ($converted_tuff_brick_id)"
@@ -3523,7 +3563,7 @@ converted_tuff_state=$(block_state "$TUFFWALL_X" "$TUFFWALL_Y" "$TUFFWALL_Z")
 echo "tuff wall after the reinforcer: $converted_tuff_id / $converted_tuff_state"
 if [ "$SELFTEST" = tuff-wall ]; then
     [ "$converted_tuff_state" = "securitycraft:reinforced_tuff_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=none]" ] \
-        || fail "SELFTEST: expected north NOT to be copied ($converted_tuff_state)"
+        || fail_selftest "SELFTEST: expected north NOT to be copied ($converted_tuff_state)"
 fi
 [ "$converted_tuff_id" = securitycraft:reinforced_tuff_wall ] \
     || fail "the tuff wall did not convert to the reinforced counterpart ($converted_tuff_id)"
@@ -3567,7 +3607,7 @@ converted_tuff_cube_state=$(block_state "$TUFFCUBE_X" "$TUFFCUBE_Y" "$TUFFCUBE_Z
 echo "tuff cube after the reinforcer: $converted_tuff_cube_id / $converted_tuff_cube_state"
 if [ "$SELFTEST" = tuff-cube ]; then
     [ "$converted_tuff_cube_id" = minecraft:tuff ] \
-        || fail "SELFTEST: expected the tuff cube NOT to convert ($converted_tuff_cube_id)"
+        || fail_selftest "SELFTEST: expected the tuff cube NOT to convert ($converted_tuff_cube_id)"
 fi
 [ "$converted_tuff_cube_id" = securitycraft:reinforced_tuff ] \
     || fail "the tuff cube did not convert to the reinforced counterpart ($converted_tuff_cube_id)"
@@ -3653,7 +3693,7 @@ guest_refused() { # guest_refused CMD... -> window on stdout; fails unless a ref
 GUEST_WINDOW=$(guest_refused "/securitycraft rinfo $UNI_X $UNI_Y $UNI_Z")
 if [ "$SELFTEST" = commandauthz ]; then
     grep -q '^securitycraft reinforced ' <<<"$GUEST_WINDOW" \
-        || fail "SELFTEST: expected a level-0 guest rinfo to be ANSWERED ($GUEST_WINDOW)"
+        || fail_selftest "SELFTEST: expected a level-0 guest rinfo to be ANSWERED ($GUEST_WINDOW)"
 fi
 if grep -q '^securitycraft reinforced ' <<<"$GUEST_WINDOW"; then
     fail "a level-0 guest received the rinfo readout (the probing oracle): $GUEST_WINDOW"
@@ -3724,7 +3764,7 @@ converted_polished_tuff_cube_state=$(block_state "$POLISHEDTUFFCUBE_X" "$POLISHE
 echo "polished tuff cube after the reinforcer: $converted_polished_tuff_cube_id / $converted_polished_tuff_cube_state"
 if [ "$SELFTEST" = polished-tuff-cube ]; then
     [ "$converted_polished_tuff_cube_id" = minecraft:polished_tuff ] \
-        || fail "SELFTEST: expected the polished tuff cube NOT to convert ($converted_polished_tuff_cube_id)"
+        || fail_selftest "SELFTEST: expected the polished tuff cube NOT to convert ($converted_polished_tuff_cube_id)"
 fi
 [ "$converted_polished_tuff_cube_id" = securitycraft:reinforced_polished_tuff ] \
     || fail "the polished tuff cube did not convert to the reinforced counterpart ($converted_polished_tuff_cube_id)"
@@ -3772,7 +3812,7 @@ converted_chiseled_tuff_cube_state=$(block_state "$CHISELEDTUFFCUBE_X" "$CHISELE
 echo "chiseled tuff cube after the reinforcer: $converted_chiseled_tuff_cube_id / $converted_chiseled_tuff_cube_state"
 if [ "$SELFTEST" = chiseled-tuff-cube ]; then
     [ "$converted_chiseled_tuff_cube_id" = minecraft:chiseled_tuff ] \
-        || fail "SELFTEST: expected the chiseled tuff cube NOT to convert ($converted_chiseled_tuff_cube_id)"
+        || fail_selftest "SELFTEST: expected the chiseled tuff cube NOT to convert ($converted_chiseled_tuff_cube_id)"
 fi
 [ "$converted_chiseled_tuff_cube_id" = securitycraft:reinforced_chiseled_tuff ] \
     || fail "the chiseled tuff cube did not convert to the reinforced counterpart ($converted_chiseled_tuff_cube_id)"
@@ -3822,7 +3862,7 @@ converted_chiseled_tuff_bricks_cube_state=$(block_state "$CHISELEDTUFFBRICKSCUBE
 echo "chiseled tuff bricks cube after the reinforcer: $converted_chiseled_tuff_bricks_cube_id / $converted_chiseled_tuff_bricks_cube_state"
 if [ "$SELFTEST" = chiseled-tuff-bricks-cube ]; then
     [ "$converted_chiseled_tuff_bricks_cube_id" = minecraft:chiseled_tuff_bricks ] \
-        || fail "SELFTEST: expected the chiseled tuff bricks cube NOT to convert ($converted_chiseled_tuff_bricks_cube_id)"
+        || fail_selftest "SELFTEST: expected the chiseled tuff bricks cube NOT to convert ($converted_chiseled_tuff_bricks_cube_id)"
 fi
 [ "$converted_chiseled_tuff_bricks_cube_id" = securitycraft:reinforced_chiseled_tuff_bricks ] \
     || fail "the chiseled tuff bricks cube did not convert to the reinforced counterpart ($converted_chiseled_tuff_bricks_cube_id)"
@@ -3876,7 +3916,7 @@ converted_polished_tuff_slab_state=$(block_state "$POLISHEDTUFFSLAB_X" "$POLISHE
 echo "polished tuff slab after the reinforcer: $converted_polished_tuff_slab_id / $converted_polished_tuff_slab_state"
 if [ "$SELFTEST" = polished-tuff-slab ]; then
     [ "$converted_polished_tuff_slab_state" = "securitycraft:reinforced_polished_tuff_slab[type=top,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_polished_tuff_slab_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_polished_tuff_slab_state)"
 fi
 [ "$converted_polished_tuff_slab_id" = securitycraft:reinforced_polished_tuff_slab ] \
     || fail "the polished tuff slab did not convert to the reinforced counterpart ($converted_polished_tuff_slab_id)"
@@ -3931,7 +3971,7 @@ converted_polished_tuff_stairs_state=$(block_state "$POLISHEDTUFFSTAIRS_X" "$POL
 echo "polished tuff stairs after the reinforcer: $converted_polished_tuff_stairs_id / $converted_polished_tuff_stairs_state"
 if [ "$SELFTEST" = polished-tuff-stairs ]; then
     [ "$converted_polished_tuff_stairs_state" = "securitycraft:reinforced_polished_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_polished_tuff_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_polished_tuff_stairs_state)"
 fi
 [ "$converted_polished_tuff_stairs_id" = securitycraft:reinforced_polished_tuff_stairs ] \
     || fail "the polished tuff stairs did not convert to the reinforced counterpart ($converted_polished_tuff_stairs_id)"
@@ -3986,7 +4026,7 @@ converted_tuff_brick_slab_state=$(block_state "$TUFFBRICKSLAB_X" "$TUFFBRICKSLAB
 echo "tuff brick slab after the reinforcer: $converted_tuff_brick_slab_id / $converted_tuff_brick_slab_state"
 if [ "$SELFTEST" = tuff-brick-slab ]; then
     [ "$converted_tuff_brick_slab_state" = "securitycraft:reinforced_tuff_brick_slab[type=top,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_brick_slab_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_brick_slab_state)"
 fi
 [ "$converted_tuff_brick_slab_id" = securitycraft:reinforced_tuff_brick_slab ] \
     || fail "the tuff brick slab did not convert to the reinforced counterpart ($converted_tuff_brick_slab_id)"
@@ -4039,7 +4079,7 @@ converted_tuff_brick_stairs_state=$(block_state "$TUFFBRICKSTAIRS_X" "$TUFFBRICK
 echo "tuff brick stairs after the reinforcer: $converted_tuff_brick_stairs_id / $converted_tuff_brick_stairs_state"
 if [ "$SELFTEST" = tuff-brick-stairs ]; then
     [ "$converted_tuff_brick_stairs_state" = "securitycraft:reinforced_tuff_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_brick_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_brick_stairs_state)"
 fi
 [ "$converted_tuff_brick_stairs_id" = securitycraft:reinforced_tuff_brick_stairs ] \
     || fail "the tuff brick stairs did not convert to the reinforced counterpart ($converted_tuff_brick_stairs_id)"
@@ -4089,7 +4129,7 @@ converted_tuff_bricks_cube_state=$(block_state "$TUFFBRICKSCUBE_X" "$TUFFBRICKSC
 echo "tuff bricks cube after the reinforcer: $converted_tuff_bricks_cube_id / $converted_tuff_bricks_cube_state"
 if [ "$SELFTEST" = tuff-bricks-cube ]; then
     [ "$converted_tuff_bricks_cube_id" = minecraft:tuff_bricks ] \
-        || fail "SELFTEST: expected the tuff bricks cube NOT to convert ($converted_tuff_bricks_cube_id)"
+        || fail_selftest "SELFTEST: expected the tuff bricks cube NOT to convert ($converted_tuff_bricks_cube_id)"
 fi
 [ "$converted_tuff_bricks_cube_id" = securitycraft:reinforced_tuff_bricks ] \
     || fail "the tuff bricks cube did not convert to the reinforced counterpart ($converted_tuff_bricks_cube_id)"
@@ -4144,7 +4184,7 @@ converted_tuff_slab_state=$(block_state "$TUFFSLAB_X" "$TUFFSLAB_Y" "$TUFFSLAB_Z
 echo "tuff slab after the reinforcer: $converted_tuff_slab_id / $converted_tuff_slab_state"
 if [ "$SELFTEST" = tuff-slab ]; then
     [ "$converted_tuff_slab_state" = "securitycraft:reinforced_tuff_slab[type=top,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_slab_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_slab_state)"
 fi
 [ "$converted_tuff_slab_id" = securitycraft:reinforced_tuff_slab ] \
     || fail "the tuff slab did not convert to the reinforced counterpart ($converted_tuff_slab_id)"
@@ -4197,7 +4237,7 @@ converted_tuff_stairs_state=$(block_state "$TUFFSTAIRS_X" "$TUFFSTAIRS_Y" "$TUFF
 echo "tuff stairs after the reinforcer: $converted_tuff_stairs_id / $converted_tuff_stairs_state"
 if [ "$SELFTEST" = tuff-stairs ]; then
     [ "$converted_tuff_stairs_state" = "securitycraft:reinforced_tuff_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_tuff_stairs_state)"
 fi
 [ "$converted_tuff_stairs_id" = securitycraft:reinforced_tuff_stairs ] \
     || fail "the tuff stairs did not convert to the reinforced counterpart ($converted_tuff_stairs_id)"
@@ -4250,7 +4290,7 @@ converted_acacia_stairs_state=$(block_state "$ACACIASTAIRS_X" "$ACACIASTAIRS_Y" 
 echo "acacia stairs after the reinforcer: $converted_acacia_stairs_id / $converted_acacia_stairs_state"
 if [ "$SELFTEST" = acacia-stairs ]; then
     [ "$converted_acacia_stairs_state" = "securitycraft:reinforced_acacia_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_acacia_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_acacia_stairs_state)"
 fi
 [ "$converted_acacia_stairs_id" = securitycraft:reinforced_acacia_stairs ] \
     || fail "the acacia stairs did not convert to the reinforced counterpart ($converted_acacia_stairs_id)"
@@ -4303,7 +4343,7 @@ converted_andesite_stairs_state=$(block_state "$ANDESITESTAIRS_X" "$ANDESITESTAI
 echo "andesite stairs after the reinforcer: $converted_andesite_stairs_id / $converted_andesite_stairs_state"
 if [ "$SELFTEST" = andesite-stairs ]; then
     [ "$converted_andesite_stairs_state" = "securitycraft:reinforced_andesite_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_andesite_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_andesite_stairs_state)"
 fi
 [ "$converted_andesite_stairs_id" = securitycraft:reinforced_andesite_stairs ] \
     || fail "the andesite stairs did not convert to the reinforced counterpart ($converted_andesite_stairs_id)"
@@ -4356,7 +4396,7 @@ converted_bamboo_mosaic_stairs_state=$(block_state "$BAMBOOMOSAICSTAIRS_X" "$BAM
 echo "bamboo mosaic stairs after the reinforcer: $converted_bamboo_mosaic_stairs_id / $converted_bamboo_mosaic_stairs_state"
 if [ "$SELFTEST" = bamboo-mosaic-stairs ]; then
     [ "$converted_bamboo_mosaic_stairs_state" = "securitycraft:reinforced_bamboo_mosaic_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_bamboo_mosaic_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_bamboo_mosaic_stairs_state)"
 fi
 [ "$converted_bamboo_mosaic_stairs_id" = securitycraft:reinforced_bamboo_mosaic_stairs ] \
     || fail "the bamboo mosaic stairs did not convert to the reinforced counterpart ($converted_bamboo_mosaic_stairs_id)"
@@ -4409,7 +4449,7 @@ converted_bamboo_stairs_state=$(block_state "$BAMBOOSTAIRS_X" "$BAMBOOSTAIRS_Y" 
 echo "bamboo stairs after the reinforcer: $converted_bamboo_stairs_id / $converted_bamboo_stairs_state"
 if [ "$SELFTEST" = bamboo-stairs ]; then
     [ "$converted_bamboo_stairs_state" = "securitycraft:reinforced_bamboo_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_bamboo_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_bamboo_stairs_state)"
 fi
 [ "$converted_bamboo_stairs_id" = securitycraft:reinforced_bamboo_stairs ] \
     || fail "the bamboo stairs did not convert to the reinforced counterpart ($converted_bamboo_stairs_id)"
@@ -4463,7 +4503,7 @@ converted_birch_stairs_state=$(block_state "$BIRCHSTAIRS_X" "$BIRCHSTAIRS_Y" "$B
 echo "birch stairs after the reinforcer: $converted_birch_stairs_id / $converted_birch_stairs_state"
 if [ "$SELFTEST" = birch-stairs ]; then
     [ "$converted_birch_stairs_state" = "securitycraft:reinforced_birch_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_birch_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_birch_stairs_state)"
 fi
 [ "$converted_birch_stairs_id" = securitycraft:reinforced_birch_stairs ] \
     || fail "the birch stairs did not convert to the reinforced counterpart ($converted_birch_stairs_id)"
@@ -4516,7 +4556,7 @@ converted_blackstone_stairs_state=$(block_state "$BLACKSTONESTAIRS_X" "$BLACKSTO
 echo "blackstone stairs after the reinforcer: $converted_blackstone_stairs_id / $converted_blackstone_stairs_state"
 if [ "$SELFTEST" = blackstone-stairs ]; then
     [ "$converted_blackstone_stairs_state" = "securitycraft:reinforced_blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_blackstone_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_blackstone_stairs_state)"
 fi
 [ "$converted_blackstone_stairs_id" = securitycraft:reinforced_blackstone_stairs ] \
     || fail "the blackstone stairs did not convert to the reinforced counterpart ($converted_blackstone_stairs_id)"
@@ -4569,7 +4609,7 @@ converted_brick_stairs_state=$(block_state "$BRICKSTAIRS_X" "$BRICKSTAIRS_Y" "$B
 echo "brick stairs after the reinforcer: $converted_brick_stairs_id / $converted_brick_stairs_state"
 if [ "$SELFTEST" = brick-stairs ]; then
     [ "$converted_brick_stairs_state" = "securitycraft:reinforced_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_brick_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_brick_stairs_state)"
 fi
 [ "$converted_brick_stairs_id" = securitycraft:reinforced_brick_stairs ] \
     || fail "the brick stairs did not convert to the reinforced counterpart ($converted_brick_stairs_id)"
@@ -4622,7 +4662,7 @@ converted_cherry_stairs_state=$(block_state "$CHERRYSTAIRS_X" "$CHERRYSTAIRS_Y" 
 echo "cherry stairs after the reinforcer: $converted_cherry_stairs_id / $converted_cherry_stairs_state"
 if [ "$SELFTEST" = cherry-stairs ]; then
     [ "$converted_cherry_stairs_state" = "securitycraft:reinforced_cherry_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cherry_stairs_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cherry_stairs_state)"
 fi
 [ "$converted_cherry_stairs_id" = securitycraft:reinforced_cherry_stairs ] \
     || fail "the cherry stairs did not convert to the reinforced counterpart ($converted_cherry_stairs_id)"
@@ -4675,7 +4715,7 @@ converted_cobbled_state=$(block_state "$COBBLEDX" "$COBBLEDY" "$COBBLEDZ")
 echo "cobbled deepslate stairs after the reinforcer: $converted_cobbled_id / $converted_cobbled_state"
 if [ "$SELFTEST" = cobbled-deepslate-stairs ]; then
     [ "$converted_cobbled_state" = "securitycraft:reinforced_cobbled_deepslate_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cobbled_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cobbled_state)"
 fi
 [ "$converted_cobbled_id" = securitycraft:reinforced_cobbled_deepslate_stairs ] \
     || fail "the cobbled deepslate stairs did not convert to the reinforced counterpart ($converted_cobbled_id)"
@@ -4728,7 +4768,7 @@ converted_cobblestone_state=$(block_state "$COBBLESTONEX" "$COBBLESTONEY" "$COBB
 echo "cobblestone stairs after the reinforcer: $converted_cobblestone_id / $converted_cobblestone_state"
 if [ "$SELFTEST" = cobblestone-stairs ]; then
     [ "$converted_cobblestone_state" = "securitycraft:reinforced_cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cobblestone_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cobblestone_state)"
 fi
 [ "$converted_cobblestone_id" = securitycraft:reinforced_cobblestone_stairs ] \
     || fail "the cobblestone stairs did not convert to the reinforced counterpart ($converted_cobblestone_id)"
@@ -4781,7 +4821,7 @@ converted_crimson_state=$(block_state "$CRIMSONX" "$CRIMSONY" "$CRIMSONZ")
 echo "crimson stairs after the reinforcer: $converted_crimson_id / $converted_crimson_state"
 if [ "$SELFTEST" = crimson-stairs ]; then
     [ "$converted_crimson_state" = "securitycraft:reinforced_crimson_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_crimson_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_crimson_state)"
 fi
 [ "$converted_crimson_id" = securitycraft:reinforced_crimson_stairs ] \
     || fail "the crimson stairs did not convert to the reinforced counterpart ($converted_crimson_id)"
@@ -4840,7 +4880,7 @@ converted_crystal_state=$(block_state "$CRYSTALX" "$CRYSTALY" "$CRYSTALZ")
 echo "crystal quartz stairs after the reinforcer: $converted_crystal_id / $converted_crystal_state"
 if [ "$SELFTEST" = crystal-quartz-stairs ]; then
     [ "$converted_crystal_state" = "securitycraft:reinforced_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_crystal_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_crystal_state)"
 fi
 [ "$converted_crystal_id" = securitycraft:reinforced_crystal_quartz_stairs ] \
     || fail "the crystal quartz stairs did not convert to the reinforced counterpart ($converted_crystal_id)"
@@ -4888,7 +4928,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "cut copper stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = cut-copper-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_cut_copper_stairs ] \
     || fail "the cut copper stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -4935,7 +4975,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "dark oak stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = dark-oak-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_dark_oak_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_dark_oak_stairs ] \
     || fail "the dark oak stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -4982,7 +5022,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "dark prismarine stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = dark-prismarine-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_dark_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_dark_prismarine_stairs ] \
     || fail "the dark prismarine stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5029,7 +5069,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "deepslate brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = deepslate-brick-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_deepslate_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_deepslate_brick_stairs ] \
     || fail "the deepslate brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5076,7 +5116,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "deepslate tile stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = deepslate-tile-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_deepslate_tile_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_deepslate_tile_stairs ] \
     || fail "the deepslate tile stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5123,7 +5163,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "diorite stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = diorite-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_diorite_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_diorite_stairs ] \
     || fail "the diorite stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5170,7 +5210,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "end stone brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = end-stone-brick-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_end_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_end_stone_brick_stairs ] \
     || fail "the end stone brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5217,7 +5257,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "exposed cut copper stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = exposed-cut-copper-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_exposed_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_exposed_cut_copper_stairs ] \
     || fail "the exposed cut copper stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5265,7 +5305,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "granite stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = granite-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_granite_stairs ] \
     || fail "the granite stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5313,7 +5353,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "jungle stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = jungle-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_jungle_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_jungle_stairs ] \
     || fail "the jungle stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5361,7 +5401,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "mangrove stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = mangrove-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_mangrove_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_mangrove_stairs ] \
     || fail "the mangrove stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5409,7 +5449,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "mossy cobblestone stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = mossy-cobblestone-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_mossy_cobblestone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_mossy_cobblestone_stairs ] \
     || fail "the mossy cobblestone stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5457,7 +5497,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "mossy stone brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = mossy-stone-brick-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_mossy_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_mossy_stone_brick_stairs ] \
     || fail "the mossy stone brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5505,7 +5545,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "mud brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = mud-brick-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_mud_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_mud_brick_stairs ] \
     || fail "the mud brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5553,7 +5593,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "nether brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = nether-brick-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_nether_brick_stairs ] \
     || fail "the nether brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5601,7 +5641,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "oxidized cut copper stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = oxidized-cut-copper-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_oxidized_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_oxidized_cut_copper_stairs ] \
     || fail "the oxidized cut copper stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5649,7 +5689,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "polished andesite stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = polished-andesite-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_polished_andesite_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_polished_andesite_stairs ] \
     || fail "the polished andesite stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5697,7 +5737,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "polished blackstone brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = polished-blackstone-brick-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_polished_blackstone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_polished_blackstone_brick_stairs ] \
     || fail "the polished blackstone brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5745,7 +5785,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "polished blackstone stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = polished-blackstone-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_polished_blackstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_polished_blackstone_stairs ] \
     || fail "the polished blackstone stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5793,7 +5833,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "polished deepslate stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = polished-deepslate-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_polished_deepslate_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_polished_deepslate_stairs ] \
     || fail "the polished deepslate stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5841,7 +5881,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "polished diorite stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = polished-diorite-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_polished_diorite_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_polished_diorite_stairs ] \
     || fail "the polished diorite stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5889,7 +5929,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "polished granite stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = polished-granite-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_polished_granite_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_polished_granite_stairs ] \
     || fail "the polished granite stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5937,7 +5977,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "prismarine brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = prismarine-brick-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_prismarine_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_prismarine_brick_stairs ] \
     || fail "the prismarine brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5985,7 +6025,7 @@ converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
 echo "prismarine stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
 if [ "$SELFTEST" = prismarine-stairs ]; then
     [ "$converted_cut_state" = "securitycraft:reinforced_prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
-        || fail "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
 fi
 [ "$converted_cut_id" = securitycraft:reinforced_prismarine_stairs ] \
     || fail "the prismarine stairs did not convert to the reinforced counterpart ($converted_cut_id)"
@@ -5995,6 +6035,1504 @@ fi
 echo "PASS-prismarine-stairs: a placed vanilla minecraft:prismarine_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_prismarine_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark prismarine stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
 
 
+# Phase 103: the purpur stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:purpur_stairs (gate verdict: no
+# jar-own securitycraft:purpur_stairs exists); 26.3's schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-102 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=purpur-stairs inverts the waterlogged copy.
+say "phase 103: the purpur stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:purpur_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla purpur stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:purpur_stairs ] \
+    || fail "the game refused the vanilla purpur stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:purpur_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla purpur stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the purpur stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla purpur stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "purpur stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = purpur-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_purpur_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_purpur_stairs ] \
+    || fail "the purpur stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_purpur_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-purpur-stairs: a placed vanilla minecraft:purpur_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_purpur_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark purpur stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 104: the quartz stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:quartz_stairs (gate verdict: no
+# jar-own securitycraft:quartz_stairs exists); 26.3's schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-103 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=quartz-stairs inverts the waterlogged copy.
+say "phase 104: the quartz stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla quartz stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:quartz_stairs ] \
+    || fail "the game refused the vanilla quartz stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla quartz stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the quartz stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla quartz stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "quartz stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = quartz-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_quartz_stairs ] \
+    || fail "the quartz stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-quartz-stairs: a placed vanilla minecraft:quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_quartz_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark quartz stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 105: the red nether brick stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:red_nether_brick_stairs (gate verdict: no
+# jar-own securitycraft:red_nether_brick_stairs exists); 26.3's schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-104 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=red-nether-brick-stairs inverts the waterlogged copy.
+say "phase 105: the red nether brick stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:red_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla red nether brick stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:red_nether_brick_stairs ] \
+    || fail "the game refused the vanilla red nether brick stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:red_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla red nether brick stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the red nether brick stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla red nether brick stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "red nether brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = red-nether-brick-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_red_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_red_nether_brick_stairs ] \
+    || fail "the red nether brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_red_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-red-nether-brick-stairs: a placed vanilla minecraft:red_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_red_nether_brick_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark red nether brick stairs, dark oak stairs, cut copper stairs, crystal red nether brick stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 106: the red sandstone stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:red_sandstone_stairs (gate verdict: no
+# jar-own securitycraft:red_sandstone_stairs exists); 26.3's schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-105 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=red-sandstone-stairs inverts the waterlogged copy.
+say "phase 106: the red sandstone stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla red sandstone stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:red_sandstone_stairs ] \
+    || fail "the game refused the vanilla red sandstone stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla red sandstone stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the red sandstone stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla red sandstone stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "red sandstone stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = red-sandstone-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_red_sandstone_stairs ] \
+    || fail "the red sandstone stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-red-sandstone-stairs: a placed vanilla minecraft:red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_red_sandstone_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark red sandstone stairs, dark oak stairs, cut copper stairs, crystal red sandstone stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 107: the sandstone stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:sandstone_stairs (gate verdict: no
+# jar-own securitycraft:sandstone_stairs exists); 26.3's schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-106 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=sandstone-stairs inverts the waterlogged copy.
+say "phase 107: the sandstone stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla sandstone stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:sandstone_stairs ] \
+    || fail "the game refused the vanilla sandstone stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla sandstone stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the sandstone stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla sandstone stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "sandstone stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = sandstone-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_sandstone_stairs ] \
+    || fail "the sandstone stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-sandstone-stairs: a placed vanilla minecraft:sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_sandstone_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark sandstone stairs, dark oak stairs, cut copper stairs, crystal sandstone stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 108: the smooth crystal quartz stairs pair copies all four properties. The
+# counterpart is jar-own securitycraft:smooth_crystal_quartz_stairs (gate verdict: the jar
+# carries it and no vanilla minecraft:smooth_crystal_quartz_stairs exists at 26.3; both blocks
+# declare on the minecraft:quartz_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-107 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=smooth-crystal-quartz-stairs inverts the waterlogged copy.
+say "phase 108: the smooth crystal quartz stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ securitycraft:smooth_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla smooth crystal quartz stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = securitycraft:smooth_crystal_quartz_stairs ] \
+    || fail "the game refused the vanilla smooth crystal quartz stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "securitycraft:smooth_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla smooth crystal quartz stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the smooth crystal quartz stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla smooth crystal quartz stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "smooth crystal quartz stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = smooth-crystal-quartz-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_smooth_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_smooth_crystal_quartz_stairs ] \
+    || fail "the smooth crystal quartz stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_smooth_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-smooth-crystal-quartz-stairs: a placed vanilla securitycraft:smooth_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_smooth_crystal_quartz_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark smooth crystal quartz stairs, dark oak stairs, cut copper stairs, crystal smooth crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 109: the smooth quartz stairs pair copies all four properties. The
+# counterpart is jar-own minecraft:smooth_quartz_stairs (gate verdict: the jar
+# carries it and no vanilla minecraft:smooth_quartz_stairs exists at 26.3; both blocks
+# declare on the minecraft:quartz_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-108 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=smooth-quartz-stairs inverts the waterlogged copy.
+say "phase 109: the smooth quartz stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:smooth_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla smooth quartz stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:smooth_quartz_stairs ] \
+    || fail "the game refused the vanilla smooth quartz stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:smooth_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla smooth quartz stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the smooth quartz stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla smooth quartz stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "smooth quartz stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = smooth-quartz-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_smooth_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_smooth_quartz_stairs ] \
+    || fail "the smooth quartz stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_smooth_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-smooth-quartz-stairs: a placed vanilla minecraft:smooth_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_smooth_quartz_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark smooth quartz stairs, dark oak stairs, cut copper stairs, crystal smooth quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 110: the smooth red sandstone stairs pair copies all four properties. The
+# counterpart is jar-own minecraft:smooth_red_sandstone_stairs (gate verdict: the jar
+# carries it and no vanilla minecraft:smooth_red_sandstone_stairs exists at 26.3; both blocks
+# declare on the minecraft:quartz_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-109 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=smooth-red-sandstone-stairs inverts the waterlogged copy.
+say "phase 110: the smooth red sandstone stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:smooth_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla smooth red sandstone stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:smooth_red_sandstone_stairs ] \
+    || fail "the game refused the vanilla smooth red sandstone stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:smooth_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla smooth red sandstone stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the smooth red sandstone stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla smooth red sandstone stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "smooth red sandstone stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = smooth-red-sandstone-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_smooth_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_smooth_red_sandstone_stairs ] \
+    || fail "the smooth red sandstone stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_smooth_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-smooth-red-sandstone-stairs: a placed vanilla minecraft:smooth_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_smooth_red_sandstone_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark smooth red sandstone stairs, dark oak stairs, cut copper stairs, crystal smooth red sandstone stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 111: the smooth sandstone stairs pair copies all four properties. The
+# counterpart is jar-own minecraft:smooth_sandstone_stairs (gate verdict: the jar
+# carries it and no vanilla minecraft:smooth_sandstone_stairs exists at 26.3; both blocks
+# declare on the minecraft:quartz_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-110 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=smooth-sandstone-stairs inverts the waterlogged copy.
+say "phase 111: the smooth sandstone stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:smooth_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla smooth sandstone stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:smooth_sandstone_stairs ] \
+    || fail "the game refused the vanilla smooth sandstone stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:smooth_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla smooth sandstone stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the smooth sandstone stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla smooth sandstone stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "smooth sandstone stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = smooth-sandstone-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_smooth_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_smooth_sandstone_stairs ] \
+    || fail "the smooth sandstone stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_smooth_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-smooth-sandstone-stairs: a placed vanilla minecraft:smooth_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_smooth_sandstone_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark smooth sandstone stairs, dark oak stairs, cut copper stairs, crystal smooth sandstone stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 112: the spruce stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:spruce_stairs (gate verdict: no jar-own
+# securitycraft:spruce_stairs exists; the reinforced block declares on the
+# minecraft:spruce_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-111 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=spruce-stairs inverts the waterlogged copy.
+say "phase 112: the spruce stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:spruce_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla spruce stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:spruce_stairs ] \
+    || fail "the game refused the vanilla spruce stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:spruce_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla spruce stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the spruce stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla spruce stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "spruce stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = spruce-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_spruce_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_spruce_stairs ] \
+    || fail "the spruce stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_spruce_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-spruce-stairs: a placed vanilla minecraft:spruce_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_spruce_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark prismarine stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+
+
+# Phase 113: the stone brick stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:stone_brick_stairs (gate verdict: no jar-own
+# securitycraft:stone_brick_stairs exists; the reinforced block declares on the
+# minecraft:stone_brick_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-112 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=stone-brick-stairs inverts the waterlogged copy.
+say "phase 113: the stone brick stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla stone brick stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:stone_brick_stairs ] \
+    || fail "the game refused the vanilla stone brick stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla stone brick stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the stone brick stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla stone brick stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "stone brick stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = stone-brick-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_stone_brick_stairs ] \
+    || fail "the stone brick stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-stone-brick-stairs: a placed vanilla minecraft:stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_stone_brick_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark prismarine stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+# Phase 114: the stone stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:stone_stairs (gate verdict: no jar-own
+# securitycraft:stone_stairs exists; the reinforced block declares on the
+# minecraft:stone_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-113 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=stone-stairs inverts the waterlogged copy.
+say "phase 114: the stone stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:stone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla stone stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:stone_stairs ] \
+    || fail "the game refused the vanilla stone stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:stone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla stone stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the stone stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla stone stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "stone stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = stone-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_stone_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_stone_stairs ] \
+    || fail "the stone stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_stone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-stone-stairs: a placed vanilla minecraft:stone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_stone_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the stone brick stairs, red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark prismarine stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green"
+# Phase 115: the warped stairs pair copies all four properties. The
+# counterpart is vanilla minecraft:warped_stairs (gate verdict: no jar-own
+# securitycraft:warped_stairs exists; the reinforced block declares on the
+# minecraft:warped_stairs template); its schema is
+# facing x half x shape x waterlogged (80 states), and ReinforcedStairsBlock declares
+# its own WATERLOGGED, so all four are copied. The rig reuses phase 55's
+# cell verbatim and the owner gameplay interact path of phases 24/25/27/
+# 55/57-114 (menu closed first; not the phase-56 op-gated harness commands).
+# SELFTEST=warped-stairs inverts the waterlogged copy.
+say "phase 115: the warped stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:warped_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla warped stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:warped_stairs ] \
+    || fail "the game refused the vanilla warped stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:warped_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla warped stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the warped stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla warped stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "warped stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = warped-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_warped_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_warped_stairs ] \
+    || fail "the warped stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_warped_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-warped-stairs: a placed vanilla minecraft:warped_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_warped_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the stone brick stairs, red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark prismarine stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green; the warped stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:warped_stairs to securitycraft:reinforced_warped_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=warped-stairs"
+# Phase 116: the weathered cut copper stairs pair copies all four properties.
+# The counterpart is vanilla minecraft:weathered_cut_copper_stairs (gate
+# verdict: no jar-own securitycraft:weathered_cut_copper_stairs exists; the
+# reinforced block declares on the minecraft:weathered_cut_copper_stairs
+# template); its schema is facing x half x shape x waterlogged (80 states), and
+# ReinforcedStairsBlock declares its own WATERLOGGED, so all four are copied.
+# The rig reuses phase 55's cell verbatim and the owner gameplay interact path
+# of phases 24/25/27/55/57-115 (menu closed first; not the phase-56 op-gated
+# harness commands). SELFTEST=weathered-cut-copper-stairs inverts the
+# waterlogged copy.
+say "phase 116: the weathered cut copper stairs pair copies facing, half, shape and waterlogged"
+CUTX=$TUFFCUBE_X; CUTY=$TUFFCUBE_Y; CUTZ=$TUFFCUBE_Z
+ctl command "setblock $CUTX $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $CUTX $CUTY $CUTZ minecraft:weathered_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTX-2)) $((CUTY-1)) $CUTZ minecraft:stone" >/dev/null
+ctl command "setblock $((CUTX-1)) $((CUTY-2)) $((CUTZ+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla weathered cut copper stairs before: $(block_name "$CUTX" "$CUTY" "$CUTZ") / $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_name "$CUTX" "$CUTY" "$CUTZ")" = minecraft:weathered_cut_copper_stairs ] \
+    || fail "the game refused the vanilla weathered cut copper stairs: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+[ "$(block_state "$CUTX" "$CUTY" "$CUTZ")" = "minecraft:weathered_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the placed vanilla weathered cut copper stairs lost its non-default state: $(block_state "$CUTX" "$CUTY" "$CUTZ")"
+ctl tp "$((CUTX-1)).5" "$((CUTY+1))" "$((CUTZ+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the weathered cut copper stairs conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTX" "$CUTY" "$CUTZ" >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTX" "$CUTY" "$CUTZ" 2>&1 || true)
+echo "reinforcer on the vanilla weathered cut copper stairs: $reply"
+ctl wait 6
+converted_cut_id=$(block_name "$CUTX" "$CUTY" "$CUTZ")
+converted_cut_state=$(block_state "$CUTX" "$CUTY" "$CUTZ")
+echo "weathered cut copper stairs after the reinforcer: $converted_cut_id / $converted_cut_state"
+if [ "$SELFTEST" = weathered-cut-copper-stairs ]; then
+    [ "$converted_cut_state" = "securitycraft:reinforced_weathered_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_state)"
+fi
+[ "$converted_cut_id" = securitycraft:reinforced_weathered_cut_copper_stairs ] \
+    || fail "the weathered cut copper stairs did not convert to the reinforced counterpart ($converted_cut_id)"
+[ "$converted_cut_state" = "securitycraft:reinforced_weathered_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]" ] \
+    || fail "the copied state lost facing=east,half=top,shape=inner_left,waterlogged=true ($converted_cut_state)"
+
+echo "PASS-weathered-cut-copper-stairs: a placed vanilla minecraft:weathered_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true] converted to securitycraft:reinforced_weathered_cut_copper_stairs with facing, half, shape and waterlogged all copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the warped stairs, stone stairs, stone brick stairs, red nether brick stairs, quartz stairs, purpur stairs, prismarine stairs, prismarine brick stairs, polished granite stairs, polished diorite stairs, polished deepslate stairs, polished blackstone stairs, polished blackstone brick stairs, polished andesite stairs, oxidized cut copper stairs, nether brick stairs, mud brick stairs, mossy stone brick stairs, mossy cobblestone stairs, mangrove stairs, jungle stairs, granite stairs, exposed cut copper stairs, end stone brick stairs, diorite stairs, deepslate tile stairs, deepslate brick stairs, dark prismarine stairs, dark oak stairs, cut copper stairs, crystal quartz stairs, crimson stairs, cobblestone stairs, cobbled deepslate stairs, cherry stairs, brick stairs, blackstone stairs, birch stairs, bamboo stairs, bamboo mosaic stairs, andesite stairs, acacia stairs, tuff stairs, tuff slab, tuff bricks cube, tuff brick stairs, tuff brick slab, polished tuff stairs, polished tuff slab, chiseled tuff bricks cube, chiseled tuff cube, polished tuff cube, tuff cube, tuff wall and all earlier pairs from the earlier phases stayed green; the weathered cut copper stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:weathered_cut_copper_stairs to securitycraft:reinforced_weathered_cut_copper_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=weathered-cut-copper-stairs"
+
+
+
+
+
+# Phase 117: the acacia slab pair copies type and waterlogged.
+# The counterpart is vanilla minecraft:acacia_slab (gate verdict: no jar-own
+# securitycraft:acacia_slab exists; the reinforced block declares on the
+# minecraft:acacia_slab template); its schema is type x waterlogged (6 states),
+# and ReinforcedSlabBlock declares WATERLOGGED+SLAB_TYPE+SimpleWaterloggedBlock,
+# so both are copied. The rig reuses phase 55's cell verbatim and the owner
+# gameplay interact path of phases 24/25/27/55/57-116 (menu closed first; not
+# the phase-56 op-gated harness commands). SELFTEST=acacia-slab inverts the
+# waterlogged copy.
+say "phase 117: the acacia slab pair copies type and waterlogged"
+ACACIASLAB_X=$TUFFCUBE_X; ACACIASLAB_Y=$TUFFCUBE_Y; ACACIASLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $ACACIASLAB_X $((ACACIASLAB_Y-1)) $ACACIASLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $ACACIASLAB_X $ACACIASLAB_Y $ACACIASLAB_Z minecraft:acacia_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((ACACIASLAB_X-2)) $((ACACIASLAB_Y-1)) $ACACIASLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((ACACIASLAB_X-1)) $((ACACIASLAB_Y-2)) $((ACACIASLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla acacia slab before: $(block_name "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z") / $(block_state "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z")"
+[ "$(block_name "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z")" = minecraft:acacia_slab ] \
+    || fail "the game refused the vanilla acacia slab: $(block_state "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z")"
+[ "$(block_state "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z")" = "minecraft:acacia_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla acacia slab lost its non-default state: $(block_state "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z")"
+ctl tp "$((ACACIASLAB_X-1)).5" "$((ACACIASLAB_Y+1))" "$((ACACIASLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the acacia slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla acacia slab: $reply"
+ctl wait 6
+converted_acacia_slab_id=$(block_name "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z")
+converted_acacia_slab_state=$(block_state "$ACACIASLAB_X" "$ACACIASLAB_Y" "$ACACIASLAB_Z")
+echo "acacia slab after the reinforcer: $converted_acacia_slab_id / $converted_acacia_slab_state"
+if [ "$SELFTEST" = acacia-slab ]; then
+    [ "$converted_acacia_slab_state" = "securitycraft:reinforced_acacia_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_acacia_slab_state)"
+fi
+[ "$converted_acacia_slab_id" = securitycraft:reinforced_acacia_slab ] \
+    || fail "the acacia slab did not convert to the reinforced counterpart ($converted_acacia_slab_id)"
+[ "$converted_acacia_slab_state" = "securitycraft:reinforced_acacia_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_acacia_slab_state)"
+
+echo "PASS-acacia-slab: a placed vanilla minecraft:acacia_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_acacia_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the weathered cut copper stairs and all earlier pairs from the earlier phases stayed green; the acacia slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:acacia_slab to securitycraft:reinforced_acacia_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=acacia-slab"
+
+# Phase 118: the andesite slab pair copies type and waterlogged.
+# The counterpart is vanilla minecraft:andesite_slab (gate verdict: no jar-own
+# securitycraft:andesite_slab exists; the reinforced block declares on the
+# minecraft:andesite_slab template); its schema is type x waterlogged (6 states),
+# and ReinforcedSlabBlock declares WATERLOGGED+SLAB_TYPE+SimpleWaterloggedBlock,
+# so both are copied. The rig reuses phase 55's cell verbatim and the owner
+# gameplay interact path of phases 24/25/27/55/57-117 (menu closed first; not
+# the phase-56 op-gated harness commands). SELFTEST=andesite-slab inverts the
+# waterlogged copy.
+say "phase 118: the andesite slab pair copies type and waterlogged"
+ANDESITESLAB_X=$TUFFCUBE_X; ANDESITESLAB_Y=$TUFFCUBE_Y; ANDESITESLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $ANDESITESLAB_X $((ANDESITESLAB_Y-1)) $ANDESITESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $ANDESITESLAB_X $ANDESITESLAB_Y $ANDESITESLAB_Z minecraft:andesite_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((ANDESITESLAB_X-2)) $((ANDESITESLAB_Y-1)) $ANDESITESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((ANDESITESLAB_X-1)) $((ANDESITESLAB_Y-2)) $((ANDESITESLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla andesite slab before: $(block_name "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z") / $(block_state "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z")"
+[ "$(block_name "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z")" = minecraft:andesite_slab ] \
+    || fail "the game refused the vanilla andesite slab: $(block_state "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z")"
+[ "$(block_state "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z")" = "minecraft:andesite_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla andesite slab lost its non-default state: $(block_state "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z")"
+ctl tp "$((ANDESITESLAB_X-1)).5" "$((ANDESITESLAB_Y+1))" "$((ANDESITESLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the andesite slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla andesite slab: $reply"
+ctl wait 6
+converted_andesite_slab_id=$(block_name "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z")
+converted_andesite_slab_state=$(block_state "$ANDESITESLAB_X" "$ANDESITESLAB_Y" "$ANDESITESLAB_Z")
+echo "andesite slab after the reinforcer: $converted_andesite_slab_id / $converted_andesite_slab_state"
+if [ "$SELFTEST" = andesite-slab ]; then
+    [ "$converted_andesite_slab_state" = "securitycraft:reinforced_andesite_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_andesite_slab_state)"
+fi
+[ "$converted_andesite_slab_id" = securitycraft:reinforced_andesite_slab ] \
+    || fail "the andesite slab did not convert to the reinforced counterpart ($converted_andesite_slab_id)"
+[ "$converted_andesite_slab_state" = "securitycraft:reinforced_andesite_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_andesite_slab_state)"
+
+echo "PASS-andesite-slab: a placed vanilla minecraft:andesite_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_andesite_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the acacia slab and all earlier pairs from the earlier phases stayed green; the andesite slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:andesite_slab to securitycraft:reinforced_andesite_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=andesite-slab"
+
+# Phase 119: the bamboo mosaic slab pair copies type and waterlogged.
+# The counterpart is vanilla minecraft:bamboo_mosaic_slab (gate verdict: no jar-own
+# securitycraft:bamboo_mosaic_slab exists; the reinforced block declares on the
+# minecraft:bamboo_mosaic_slab template); its schema is type x waterlogged (6 states),
+# and ReinforcedSlabBlock declares WATERLOGGED+SLAB_TYPE+SimpleWaterloggedBlock,
+# so both are copied. The rig reuses phase 55's cell verbatim and the owner
+# gameplay interact path of phases 24/25/27/55/57-118 (menu closed first; not
+# the phase-56 op-gated harness commands). SELFTEST=bamboo-mosaic-slab inverts the
+# waterlogged copy.
+say "phase 119: the bamboo mosaic slab pair copies type and waterlogged"
+BAMBOOMOSAICSLAB_X=$TUFFCUBE_X; BAMBOOMOSAICSLAB_Y=$TUFFCUBE_Y; BAMBOOMOSAICSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $BAMBOOMOSAICSLAB_X $((BAMBOOMOSAICSLAB_Y-1)) $BAMBOOMOSAICSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $BAMBOOMOSAICSLAB_X $BAMBOOMOSAICSLAB_Y $BAMBOOMOSAICSLAB_Z minecraft:bamboo_mosaic_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((BAMBOOMOSAICSLAB_X-2)) $((BAMBOOMOSAICSLAB_Y-1)) $BAMBOOMOSAICSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BAMBOOMOSAICSLAB_X-1)) $((BAMBOOMOSAICSLAB_Y-2)) $((BAMBOOMOSAICSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla bamboo mosaic slab before: $(block_name "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z") / $(block_state "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z")"
+[ "$(block_name "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z")" = minecraft:bamboo_mosaic_slab ] \
+    || fail "the game refused the vanilla bamboo mosaic slab: $(block_state "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z")"
+[ "$(block_state "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z")" = "minecraft:bamboo_mosaic_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla bamboo mosaic slab lost its non-default state: $(block_state "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z")"
+ctl tp "$((BAMBOOMOSAICSLAB_X-1)).5" "$((BAMBOOMOSAICSLAB_Y+1))" "$((BAMBOOMOSAICSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the bamboo mosaic slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla bamboo mosaic slab: $reply"
+ctl wait 6
+converted_bamboo_mosaic_slab_id=$(block_name "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z")
+converted_bamboo_mosaic_slab_state=$(block_state "$BAMBOOMOSAICSLAB_X" "$BAMBOOMOSAICSLAB_Y" "$BAMBOOMOSAICSLAB_Z")
+echo "bamboo mosaic slab after the reinforcer: $converted_bamboo_mosaic_slab_id / $converted_bamboo_mosaic_slab_state"
+if [ "$SELFTEST" = bamboo-mosaic-slab ]; then
+    [ "$converted_bamboo_mosaic_slab_state" = "securitycraft:reinforced_bamboo_mosaic_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_bamboo_mosaic_slab_state)"
+fi
+[ "$converted_bamboo_mosaic_slab_id" = securitycraft:reinforced_bamboo_mosaic_slab ] \
+    || fail "the bamboo mosaic slab did not convert to the reinforced counterpart ($converted_bamboo_mosaic_slab_id)"
+[ "$converted_bamboo_mosaic_slab_state" = "securitycraft:reinforced_bamboo_mosaic_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_bamboo_mosaic_slab_state)"
+
+echo "PASS-bamboo-mosaic-slab: a placed vanilla minecraft:bamboo_mosaic_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_bamboo_mosaic_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the andesite slab and all earlier pairs from the earlier phases stayed green; the bamboo mosaic slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:bamboo_mosaic_slab to securitycraft:reinforced_bamboo_mosaic_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=bamboo-mosaic-slab"
+
+# Phase 120: the bamboo slab pair copies type and waterlogged.
+# The counterpart is vanilla minecraft:bamboo_slab (gate verdict: no jar-own
+# securitycraft:bamboo_slab exists; the reinforced block declares on the
+# minecraft:bamboo_slab template); its schema is type x waterlogged (6 states),
+# and ReinforcedSlabBlock declares WATERLOGGED+SLAB_TYPE+SimpleWaterloggedBlock,
+# so both are copied. The rig reuses phase 55's cell verbatim and the owner
+# gameplay interact path of phases 24/25/27/55/57-119 (menu closed first; not
+# the phase-56 op-gated harness commands). SELFTEST=bamboo-slab inverts the
+# waterlogged copy.
+say "phase 120: the bamboo slab pair copies type and waterlogged"
+BAMBOOSLAB_X=$TUFFCUBE_X; BAMBOOSLAB_Y=$TUFFCUBE_Y; BAMBOOSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $BAMBOOSLAB_X $((BAMBOOSLAB_Y-1)) $BAMBOOSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $BAMBOOSLAB_X $BAMBOOSLAB_Y $BAMBOOSLAB_Z minecraft:bamboo_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((BAMBOOSLAB_X-2)) $((BAMBOOSLAB_Y-1)) $BAMBOOSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BAMBOOSLAB_X-1)) $((BAMBOOSLAB_Y-2)) $((BAMBOOSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla bamboo slab before: $(block_name "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z") / $(block_state "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z")"
+[ "$(block_name "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z")" = minecraft:bamboo_slab ] \
+    || fail "the game refused the vanilla bamboo slab: $(block_state "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z")"
+[ "$(block_state "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z")" = "minecraft:bamboo_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla bamboo slab lost its non-default state: $(block_state "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z")"
+ctl tp "$((BAMBOOSLAB_X-1)).5" "$((BAMBOOSLAB_Y+1))" "$((BAMBOOSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the bamboo slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla bamboo slab: $reply"
+ctl wait 6
+converted_bamboo_slab_id=$(block_name "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z")
+converted_bamboo_slab_state=$(block_state "$BAMBOOSLAB_X" "$BAMBOOSLAB_Y" "$BAMBOOSLAB_Z")
+echo "bamboo slab after the reinforcer: $converted_bamboo_slab_id / $converted_bamboo_slab_state"
+if [ "$SELFTEST" = bamboo-slab ]; then
+    [ "$converted_bamboo_slab_state" = "securitycraft:reinforced_bamboo_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_bamboo_slab_state)"
+fi
+[ "$converted_bamboo_slab_id" = securitycraft:reinforced_bamboo_slab ] \
+    || fail "the bamboo slab did not convert to the reinforced counterpart ($converted_bamboo_slab_id)"
+[ "$converted_bamboo_slab_state" = "securitycraft:reinforced_bamboo_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_bamboo_slab_state)"
+
+echo "PASS-bamboo-slab: a placed vanilla minecraft:bamboo_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_bamboo_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the bamboo mosaic slab and all earlier pairs from the earlier phases stayed green; the bamboo slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:bamboo_slab to securitycraft:reinforced_bamboo_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=bamboo-slab"
+
+# Phase 121: the birch slab pair copies type and waterlogged.
+# The counterpart is vanilla minecraft:birch_slab (gate verdict: no jar-own
+# securitycraft:birch_slab exists; the reinforced block declares on the
+# minecraft:birch_slab template); its schema is type x waterlogged (6 states),
+# and ReinforcedSlabBlock declares WATERLOGGED+SLAB_TYPE+SimpleWaterloggedBlock,
+# so both are copied. The rig reuses phase 55's cell verbatim and the owner
+# gameplay interact path of phases 24/25/27/55/57-120 (menu closed first; not
+# the phase-56 op-gated harness commands). SELFTEST=birch-slab inverts the
+# waterlogged copy.
+say "phase 121: the birch slab pair copies type and waterlogged"
+BIRCHSLAB_X=$TUFFCUBE_X; BIRCHSLAB_Y=$TUFFCUBE_Y; BIRCHSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $BIRCHSLAB_X $((BIRCHSLAB_Y-1)) $BIRCHSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $BIRCHSLAB_X $BIRCHSLAB_Y $BIRCHSLAB_Z minecraft:birch_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((BIRCHSLAB_X-2)) $((BIRCHSLAB_Y-1)) $BIRCHSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BIRCHSLAB_X-1)) $((BIRCHSLAB_Y-2)) $((BIRCHSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla birch slab before: $(block_name "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z") / $(block_state "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z")"
+[ "$(block_name "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z")" = minecraft:birch_slab ] \
+    || fail "the game refused the vanilla birch slab: $(block_state "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z")"
+[ "$(block_state "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z")" = "minecraft:birch_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla birch slab lost its non-default state: $(block_state "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z")"
+ctl tp "$((BIRCHSLAB_X-1)).5" "$((BIRCHSLAB_Y+1))" "$((BIRCHSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the birch slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla birch slab: $reply"
+ctl wait 6
+converted_birch_slab_id=$(block_name "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z")
+converted_birch_slab_state=$(block_state "$BIRCHSLAB_X" "$BIRCHSLAB_Y" "$BIRCHSLAB_Z")
+echo "birch slab after the reinforcer: $converted_birch_slab_id / $converted_birch_slab_state"
+if [ "$SELFTEST" = birch-slab ]; then
+    [ "$converted_birch_slab_state" = "securitycraft:reinforced_birch_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_birch_slab_state)"
+fi
+[ "$converted_birch_slab_id" = securitycraft:reinforced_birch_slab ] \
+    || fail "the birch slab did not convert to the reinforced counterpart ($converted_birch_slab_id)"
+[ "$converted_birch_slab_state" = "securitycraft:reinforced_birch_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_birch_slab_state)"
+
+echo "PASS-birch-slab: a placed vanilla minecraft:birch_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_birch_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the bamboo slab and all earlier pairs from the earlier phases stayed green; the birch slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:birch_slab to securitycraft:reinforced_birch_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=birch-slab"
+
+# Phase 122: the blackstone slab pair copies type and waterlogged.
+# The counterpart is vanilla minecraft:blackstone_slab (gate verdict: no jar-own
+# securitycraft:blackstone_slab exists; the reinforced block declares on the
+# minecraft:blackstone_slab template); its schema is type x waterlogged (6 states),
+# and ReinforcedSlabBlock declares WATERLOGGED+SLAB_TYPE+SimpleWaterloggedBlock,
+# so both are copied. The rig reuses phase 55's cell verbatim and the owner
+# gameplay interact path of phases 24/25/27/55/57-121 (menu closed first; not
+# the phase-56 op-gated harness commands). SELFTEST=blackstone-slab inverts the
+# waterlogged copy.
+say "phase 122: the blackstone slab pair copies type and waterlogged"
+BLACKSTONESLAB_X=$TUFFCUBE_X; BLACKSTONESLAB_Y=$TUFFCUBE_Y; BLACKSTONESLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $BLACKSTONESLAB_X $((BLACKSTONESLAB_Y-1)) $BLACKSTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $BLACKSTONESLAB_X $BLACKSTONESLAB_Y $BLACKSTONESLAB_Z minecraft:blackstone_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((BLACKSTONESLAB_X-2)) $((BLACKSTONESLAB_Y-1)) $BLACKSTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BLACKSTONESLAB_X-1)) $((BLACKSTONESLAB_Y-2)) $((BLACKSTONESLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla blackstone slab before: $(block_name "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z") / $(block_state "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z")"
+[ "$(block_name "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z")" = minecraft:blackstone_slab ] \
+    || fail "the game refused the vanilla blackstone slab: $(block_state "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z")"
+[ "$(block_state "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z")" = "minecraft:blackstone_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla blackstone slab lost its non-default state: $(block_state "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z")"
+ctl tp "$((BLACKSTONESLAB_X-1)).5" "$((BLACKSTONESLAB_Y+1))" "$((BLACKSTONESLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the blackstone slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla blackstone slab: $reply"
+ctl wait 6
+converted_blackstone_slab_id=$(block_name "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z")
+converted_blackstone_slab_state=$(block_state "$BLACKSTONESLAB_X" "$BLACKSTONESLAB_Y" "$BLACKSTONESLAB_Z")
+echo "blackstone slab after the reinforcer: $converted_blackstone_slab_id / $converted_blackstone_slab_state"
+if [ "$SELFTEST" = blackstone-slab ]; then
+    [ "$converted_blackstone_slab_state" = "securitycraft:reinforced_blackstone_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_blackstone_slab_state)"
+fi
+[ "$converted_blackstone_slab_id" = securitycraft:reinforced_blackstone_slab ] \
+    || fail "the blackstone slab did not convert to the reinforced counterpart ($converted_blackstone_slab_id)"
+[ "$converted_blackstone_slab_state" = "securitycraft:reinforced_blackstone_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_blackstone_slab_state)"
+
+echo "PASS-blackstone-slab: a placed vanilla minecraft:blackstone_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_blackstone_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the birch slab and all earlier pairs from the earlier phases stayed green; the blackstone slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:blackstone_slab to securitycraft:reinforced_blackstone_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=blackstone-slab"
+
+# Phase 123: the brick slab pair copies type and waterlogged.
+# The counterpart is vanilla minecraft:brick_slab (gate verdict: no jar-own
+# securitycraft:brick_slab exists; the reinforced block declares on the
+# minecraft:brick_slab template); its schema is type x waterlogged (6 states),
+# and ReinforcedSlabBlock declares WATERLOGGED+SLAB_TYPE+SimpleWaterloggedBlock,
+# so both are copied. The rig reuses phase 55's cell verbatim and the owner
+# gameplay interact path of phases 24/25/27/55/57-122 (menu closed first; not
+# the phase-56 op-gated harness commands). SELFTEST=brick-slab inverts the
+# waterlogged copy.
+say "phase 123: the brick slab pair copies type and waterlogged"
+BRICKSLAB_X=$TUFFCUBE_X; BRICKSLAB_Y=$TUFFCUBE_Y; BRICKSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $BRICKSLAB_X $((BRICKSLAB_Y-1)) $BRICKSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $BRICKSLAB_X $BRICKSLAB_Y $BRICKSLAB_Z minecraft:brick_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((BRICKSLAB_X-2)) $((BRICKSLAB_Y-1)) $BRICKSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((BRICKSLAB_X-1)) $((BRICKSLAB_Y-2)) $((BRICKSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla brick slab before: $(block_name "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z") / $(block_state "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z")"
+[ "$(block_name "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z")" = minecraft:brick_slab ] \
+    || fail "the game refused the vanilla brick slab: $(block_state "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z")"
+[ "$(block_state "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z")" = "minecraft:brick_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla brick slab lost its non-default state: $(block_state "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z")"
+ctl tp "$((BRICKSLAB_X-1)).5" "$((BRICKSLAB_Y+1))" "$((BRICKSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the brick slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla brick slab: $reply"
+ctl wait 6
+converted_brick_slab_id=$(block_name "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z")
+converted_brick_slab_state=$(block_state "$BRICKSLAB_X" "$BRICKSLAB_Y" "$BRICKSLAB_Z")
+echo "brick slab after the reinforcer: $converted_brick_slab_id / $converted_brick_slab_state"
+if [ "$SELFTEST" = brick-slab ]; then
+    [ "$converted_brick_slab_state" = "securitycraft:reinforced_brick_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_brick_slab_state)"
+fi
+[ "$converted_brick_slab_id" = securitycraft:reinforced_brick_slab ] \
+    || fail "the brick slab did not convert to the reinforced counterpart ($converted_brick_slab_id)"
+[ "$converted_brick_slab_state" = "securitycraft:reinforced_brick_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_brick_slab_state)"
+
+echo "PASS-brick-slab: a placed vanilla minecraft:brick_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_brick_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the blackstone slab and all earlier pairs from the earlier phases stayed green; the brick slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:brick_slab to securitycraft:reinforced_brick_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=brick-slab"
+
+# Phase 124: the cherry slab pair. The jar's reinforced_cherry_slab blockstate
+# varies only on type (bottom/top/double), its slab/slab-top models hang off the
+# carried reinforced slab parents with the cherry planks texture, and its
+# ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:cherry_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 123's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-123 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=cherry-slab inverts the
+# waterlogged copy.
+say "phase 124: the cherry slab pair copies type and waterlogged"
+CHERRYSLAB_X=$TUFFCUBE_X; CHERRYSLAB_Y=$TUFFCUBE_Y; CHERRYSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $CHERRYSLAB_X $((CHERRYSLAB_Y-1)) $CHERRYSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $CHERRYSLAB_X $CHERRYSLAB_Y $CHERRYSLAB_Z minecraft:cherry_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((CHERRYSLAB_X-2)) $((CHERRYSLAB_Y-1)) $CHERRYSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((CHERRYSLAB_X-1)) $((CHERRYSLAB_Y-2)) $((CHERRYSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla cherry slab before: $(block_name "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z") / $(block_state "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z")"
+[ "$(block_name "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z")" = minecraft:cherry_slab ] \
+    || fail "the game refused the vanilla cherry slab: $(block_state "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z")"
+[ "$(block_state "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z")" = "minecraft:cherry_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla cherry slab lost its non-default state: $(block_state "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z")"
+ctl tp "$((CHERRYSLAB_X-1)).5" "$((CHERRYSLAB_Y+1))" "$((CHERRYSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the cherry slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla cherry slab: $reply"
+ctl wait 6
+converted_cherry_slab_id=$(block_name "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z")
+converted_cherry_slab_state=$(block_state "$CHERRYSLAB_X" "$CHERRYSLAB_Y" "$CHERRYSLAB_Z")
+echo "cherry slab after the reinforcer: $converted_cherry_slab_id / $converted_cherry_slab_state"
+if [ "$SELFTEST" = cherry-slab ]; then
+    [ "$converted_cherry_slab_state" = "securitycraft:reinforced_cherry_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cherry_slab_state)"
+fi
+[ "$converted_cherry_slab_id" = securitycraft:reinforced_cherry_slab ] \
+    || fail "the cherry slab did not convert to the reinforced counterpart ($converted_cherry_slab_id)"
+[ "$converted_cherry_slab_state" = "securitycraft:reinforced_cherry_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_cherry_slab_state)"
+
+echo "PASS-cherry-slab: a placed vanilla minecraft:cherry_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_cherry_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the brick slab and all earlier pairs from the earlier phases stayed green; the cherry slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cherry_slab to securitycraft:reinforced_cherry_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cherry-slab"
+
+# Phase 125: the cobbled deepslate slab pair. The jar's reinforced_cobbled_deepslate_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the cobbled deepslate texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:cobbled_deepslate_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 124's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-124 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=cobbled-deepslate-slab inverts the
+# waterlogged copy.
+say "phase 125: the cobbled deepslate slab pair copies type and waterlogged"
+COBBLEDDEEPSLATESLAB_X=$TUFFCUBE_X; COBBLEDDEEPSLATESLAB_Y=$TUFFCUBE_Y; COBBLEDDEEPSLATESLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $COBBLEDDEEPSLATESLAB_X $((COBBLEDDEEPSLATESLAB_Y-1)) $COBBLEDDEEPSLATESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $COBBLEDDEEPSLATESLAB_X $COBBLEDDEEPSLATESLAB_Y $COBBLEDDEEPSLATESLAB_Z minecraft:cobbled_deepslate_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((COBBLEDDEEPSLATESLAB_X-2)) $((COBBLEDDEEPSLATESLAB_Y-1)) $COBBLEDDEEPSLATESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((COBBLEDDEEPSLATESLAB_X-1)) $((COBBLEDDEEPSLATESLAB_Y-2)) $((COBBLEDDEEPSLATESLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla cobbled deepslate slab before: $(block_name "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z") / $(block_state "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z")"
+[ "$(block_name "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z")" = minecraft:cobbled_deepslate_slab ] \
+    || fail "the game refused the vanilla cobbled deepslate slab: $(block_state "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z")"
+[ "$(block_state "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z")" = "minecraft:cobbled_deepslate_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla cobbled deepslate slab lost its non-default state: $(block_state "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z")"
+ctl tp "$((COBBLEDDEEPSLATESLAB_X-1)).5" "$((COBBLEDDEEPSLATESLAB_Y+1))" "$((COBBLEDDEEPSLATESLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the cobbled deepslate slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla cobbled deepslate slab: $reply"
+ctl wait 6
+converted_cobbled_deepslate_slab_id=$(block_name "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z")
+converted_cobbled_deepslate_slab_state=$(block_state "$COBBLEDDEEPSLATESLAB_X" "$COBBLEDDEEPSLATESLAB_Y" "$COBBLEDDEEPSLATESLAB_Z")
+echo "cobbled deepslate slab after the reinforcer: $converted_cobbled_deepslate_slab_id / $converted_cobbled_deepslate_slab_state"
+if [ "$SELFTEST" = cobbled-deepslate-slab ]; then
+    [ "$converted_cobbled_deepslate_slab_state" = "securitycraft:reinforced_cobbled_deepslate_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cobbled_deepslate_slab_state)"
+fi
+[ "$converted_cobbled_deepslate_slab_id" = securitycraft:reinforced_cobbled_deepslate_slab ] \
+    || fail "the cobbled deepslate slab did not convert to the reinforced counterpart ($converted_cobbled_deepslate_slab_id)"
+[ "$converted_cobbled_deepslate_slab_state" = "securitycraft:reinforced_cobbled_deepslate_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_cobbled_deepslate_slab_state)"
+
+echo "PASS-cobbled-deepslate-slab: a placed vanilla minecraft:cobbled_deepslate_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_cobbled_deepslate_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the cherry slab and all earlier pairs from the earlier phases stayed green; the cobbled deepslate slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cobbled_deepslate_slab to securitycraft:reinforced_cobbled_deepslate_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cobbled-deepslate-slab"
+
+# Phase 126: the cobblestone slab pair. The jar's reinforced_cobblestone_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the cobblestone texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:cobblestone_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 125's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-125 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=cobblestone-slab inverts the
+# waterlogged copy.
+say "phase 126: the cobblestone slab pair copies type and waterlogged"
+COBBLESTONESLAB_X=$TUFFCUBE_X; COBBLESTONESLAB_Y=$TUFFCUBE_Y; COBBLESTONESLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $COBBLESTONESLAB_X $((COBBLESTONESLAB_Y-1)) $COBBLESTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $COBBLESTONESLAB_X $COBBLESTONESLAB_Y $COBBLESTONESLAB_Z minecraft:cobblestone_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((COBBLESTONESLAB_X-2)) $((COBBLESTONESLAB_Y-1)) $COBBLESTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((COBBLESTONESLAB_X-1)) $((COBBLESTONESLAB_Y-2)) $((COBBLESTONESLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla cobblestone slab before: $(block_name "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z") / $(block_state "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z")"
+[ "$(block_name "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z")" = minecraft:cobblestone_slab ] \
+    || fail "the game refused the vanilla cobblestone slab: $(block_state "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z")"
+[ "$(block_state "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z")" = "minecraft:cobblestone_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla cobblestone slab lost its non-default state: $(block_state "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z")"
+ctl tp "$((COBBLESTONESLAB_X-1)).5" "$((COBBLESTONESLAB_Y+1))" "$((COBBLESTONESLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the cobblestone slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla cobblestone slab: $reply"
+ctl wait 6
+converted_cobblestone_slab_id=$(block_name "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z")
+converted_cobblestone_slab_state=$(block_state "$COBBLESTONESLAB_X" "$COBBLESTONESLAB_Y" "$COBBLESTONESLAB_Z")
+echo "cobblestone slab after the reinforcer: $converted_cobblestone_slab_id / $converted_cobblestone_slab_state"
+if [ "$SELFTEST" = cobblestone-slab ]; then
+    [ "$converted_cobblestone_slab_state" = "securitycraft:reinforced_cobblestone_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cobblestone_slab_state)"
+fi
+[ "$converted_cobblestone_slab_id" = securitycraft:reinforced_cobblestone_slab ] \
+    || fail "the cobblestone slab did not convert to the reinforced counterpart ($converted_cobblestone_slab_id)"
+[ "$converted_cobblestone_slab_state" = "securitycraft:reinforced_cobblestone_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_cobblestone_slab_state)"
+
+echo "PASS-cobblestone-slab: a placed vanilla minecraft:cobblestone_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_cobblestone_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the cobbled deepslate slab and all earlier pairs from the earlier phases stayed green; the cobblestone slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cobblestone_slab to securitycraft:reinforced_cobblestone_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cobblestone-slab"
+
+# Phase 127: the crimson slab pair. The jar's reinforced_crimson_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the crimson planks texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:crimson_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 126's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-126 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=crimson-slab inverts the
+# waterlogged copy.
+say "phase 127: the crimson slab pair copies type and waterlogged"
+CRIMSONSLAB_X=$TUFFCUBE_X; CRIMSONSLAB_Y=$TUFFCUBE_Y; CRIMSONSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $CRIMSONSLAB_X $((CRIMSONSLAB_Y-1)) $CRIMSONSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $CRIMSONSLAB_X $CRIMSONSLAB_Y $CRIMSONSLAB_Z minecraft:crimson_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((CRIMSONSLAB_X-2)) $((CRIMSONSLAB_Y-1)) $CRIMSONSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((CRIMSONSLAB_X-1)) $((CRIMSONSLAB_Y-2)) $((CRIMSONSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla crimson slab before: $(block_name "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z") / $(block_state "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z")"
+[ "$(block_name "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z")" = minecraft:crimson_slab ] \
+    || fail "the game refused the vanilla crimson slab: $(block_state "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z")"
+[ "$(block_state "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z")" = "minecraft:crimson_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla crimson slab lost its non-default state: $(block_state "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z")"
+ctl tp "$((CRIMSONSLAB_X-1)).5" "$((CRIMSONSLAB_Y+1))" "$((CRIMSONSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the crimson slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla crimson slab: $reply"
+ctl wait 6
+converted_crimson_slab_id=$(block_name "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z")
+converted_crimson_slab_state=$(block_state "$CRIMSONSLAB_X" "$CRIMSONSLAB_Y" "$CRIMSONSLAB_Z")
+echo "crimson slab after the reinforcer: $converted_crimson_slab_id / $converted_crimson_slab_state"
+if [ "$SELFTEST" = crimson-slab ]; then
+    [ "$converted_crimson_slab_state" = "securitycraft:reinforced_crimson_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_crimson_slab_state)"
+fi
+[ "$converted_crimson_slab_id" = securitycraft:reinforced_crimson_slab ] \
+    || fail "the crimson slab did not convert to the reinforced counterpart ($converted_crimson_slab_id)"
+[ "$converted_crimson_slab_state" = "securitycraft:reinforced_crimson_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_crimson_slab_state)"
+
+echo "PASS-crimson-slab: a placed vanilla minecraft:crimson_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_crimson_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the cobblestone slab and all earlier pairs from the earlier phases stayed green; the crimson slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:crimson_slab to securitycraft:reinforced_crimson_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=crimson-slab"
+
+
+# Phase 128: the crystal quartz slab pair. The jar's crystal_quartz_slab and
+# reinforced_crystal_quartz_slab blockstates vary only on type (bottom/top/double),
+# their slab/slab-top models hang off the carried reinforced slab parents with the
+# quartz texture, and its ReinforcedSlabBlock class declares TYPE and WATERLOGGED
+# (SimpleWaterloggedBlock); 26.3's minecraft:quartz_slab template declares
+# type x waterlogged (6 states), so both are copied. This is the first slab pair
+# whose counterpart is the jar's own block (securitycraft:crystal_quartz_slab),
+# exactly as the crystal quartz stairs pair already is. The rig reuses phase
+# 127's cell verbatim and the owner gameplay interact path of phases
+# 24/25/27/55/57-127 (menu closed first; not the phase-56 op-gated harness
+# commands). SELFTEST=crystal-quartz-slab inverts the waterlogged copy.
+say "phase 128: the crystal quartz slab pair copies type and waterlogged"
+CRYSTALQUARTZSLAB_X=$TUFFCUBE_X; CRYSTALQUARTZSLAB_Y=$TUFFCUBE_Y; CRYSTALQUARTZSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $CRYSTALQUARTZSLAB_X $((CRYSTALQUARTZSLAB_Y-1)) $CRYSTALQUARTZSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $CRYSTALQUARTZSLAB_X $CRYSTALQUARTZSLAB_Y $CRYSTALQUARTZSLAB_Z securitycraft:crystal_quartz_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((CRYSTALQUARTZSLAB_X-2)) $((CRYSTALQUARTZSLAB_Y-1)) $CRYSTALQUARTZSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((CRYSTALQUARTZSLAB_X-1)) $((CRYSTALQUARTZSLAB_Y-2)) $((CRYSTALQUARTZSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "counterpart crystal quartz slab before: $(block_name "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z") / $(block_state "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z")"
+[ "$(block_name "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z")" = securitycraft:crystal_quartz_slab ] \
+    || fail "the game refused the counterpart crystal quartz slab: $(block_state "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z")"
+[ "$(block_state "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z")" = "securitycraft:crystal_quartz_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed counterpart crystal quartz slab lost its non-default state: $(block_state "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z")"
+ctl tp "$((CRYSTALQUARTZSLAB_X-1)).5" "$((CRYSTALQUARTZSLAB_Y+1))" "$((CRYSTALQUARTZSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the crystal quartz slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z" 2>&1 || true)
+echo "reinforcer on the counterpart crystal quartz slab: $reply"
+ctl wait 6
+converted_crystal_quartz_slab_id=$(block_name "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z")
+converted_crystal_quartz_slab_state=$(block_state "$CRYSTALQUARTZSLAB_X" "$CRYSTALQUARTZSLAB_Y" "$CRYSTALQUARTZSLAB_Z")
+echo "crystal quartz slab after the reinforcer: $converted_crystal_quartz_slab_id / $converted_crystal_quartz_slab_state"
+if [ "$SELFTEST" = crystal-quartz-slab ]; then
+    [ "$converted_crystal_quartz_slab_state" = "securitycraft:reinforced_crystal_quartz_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_crystal_quartz_slab_state)"
+fi
+[ "$converted_crystal_quartz_slab_id" = securitycraft:reinforced_crystal_quartz_slab ] \
+    || fail "the crystal quartz slab did not convert to the reinforced counterpart ($converted_crystal_quartz_slab_id)"
+[ "$converted_crystal_quartz_slab_state" = "securitycraft:reinforced_crystal_quartz_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_crystal_quartz_slab_state)"
+
+echo "PASS-crystal-quartz-slab: a placed counterpart securitycraft:crystal_quartz_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_crystal_quartz_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the crimson slab and all earlier pairs from the earlier phases stayed green; the crystal quartz slab pair copied type=top and waterlogged=true from a placed securitycraft:crystal_quartz_slab to securitycraft:reinforced_crystal_quartz_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=crystal-quartz-slab"
+
+# Phase 129: the cut copper slab pair. The jar's reinforced_cut_copper_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the cut copper texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:cut_copper_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 128's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-128 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=cut-copper-slab inverts the
+# waterlogged copy.
+say "phase 129: the cut copper slab pair copies type and waterlogged"
+CUTCOPPERSLAB_X=$TUFFCUBE_X; CUTCOPPERSLAB_Y=$TUFFCUBE_Y; CUTCOPPERSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $CUTCOPPERSLAB_X $((CUTCOPPERSLAB_Y-1)) $CUTCOPPERSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $CUTCOPPERSLAB_X $CUTCOPPERSLAB_Y $CUTCOPPERSLAB_Z minecraft:cut_copper_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTCOPPERSLAB_X-2)) $((CUTCOPPERSLAB_Y-1)) $CUTCOPPERSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((CUTCOPPERSLAB_X-1)) $((CUTCOPPERSLAB_Y-2)) $((CUTCOPPERSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla cut copper slab before: $(block_name "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z") / $(block_state "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z")"
+[ "$(block_name "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z")" = minecraft:cut_copper_slab ] \
+    || fail "the game refused the vanilla cut copper slab: $(block_state "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z")"
+[ "$(block_state "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z")" = "minecraft:cut_copper_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla cut copper slab lost its non-default state: $(block_state "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z")"
+ctl tp "$((CUTCOPPERSLAB_X-1)).5" "$((CUTCOPPERSLAB_Y+1))" "$((CUTCOPPERSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the cut copper slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla cut copper slab: $reply"
+ctl wait 6
+converted_cut_copper_slab_id=$(block_name "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z")
+converted_cut_copper_slab_state=$(block_state "$CUTCOPPERSLAB_X" "$CUTCOPPERSLAB_Y" "$CUTCOPPERSLAB_Z")
+echo "cut copper slab after the reinforcer: $converted_cut_copper_slab_id / $converted_cut_copper_slab_state"
+if [ "$SELFTEST" = cut-copper-slab ]; then
+    [ "$converted_cut_copper_slab_state" = "securitycraft:reinforced_cut_copper_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_copper_slab_state)"
+fi
+[ "$converted_cut_copper_slab_id" = securitycraft:reinforced_cut_copper_slab ] \
+    || fail "the cut copper slab did not convert to the reinforced counterpart ($converted_cut_copper_slab_id)"
+[ "$converted_cut_copper_slab_state" = "securitycraft:reinforced_cut_copper_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_cut_copper_slab_state)"
+
+echo "PASS-cut-copper-slab: a placed vanilla minecraft:cut_copper_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_cut_copper_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the crystal quartz slab and all earlier pairs from the earlier phases stayed green; the cut copper slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cut_copper_slab to securitycraft:reinforced_cut_copper_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-copper-slab"
+
+# Phase 130: the cut red sandstone slab pair. The jar's reinforced_cut_red_sandstone_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the cut red sandstone texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:cut_red_sandstone_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 129's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-129 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=cut-red-sandstone-slab inverts the
+# waterlogged copy.
+say "phase 130: the cut red sandstone slab pair copies type and waterlogged"
+CUTREDSANDSTONESLAB_X=$TUFFCUBE_X; CUTREDSANDSTONESLAB_Y=$TUFFCUBE_Y; CUTREDSANDSTONESLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $CUTREDSANDSTONESLAB_X $((CUTREDSANDSTONESLAB_Y-1)) $CUTREDSANDSTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $CUTREDSANDSTONESLAB_X $CUTREDSANDSTONESLAB_Y $CUTREDSANDSTONESLAB_Z minecraft:cut_red_sandstone_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTREDSANDSTONESLAB_X-2)) $((CUTREDSANDSTONESLAB_Y-1)) $CUTREDSANDSTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((CUTREDSANDSTONESLAB_X-1)) $((CUTREDSANDSTONESLAB_Y-2)) $((CUTREDSANDSTONESLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla cut red sandstone slab before: $(block_name "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z") / $(block_state "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z")"
+[ "$(block_name "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z")" = minecraft:cut_red_sandstone_slab ] \
+    || fail "the game refused the vanilla cut red sandstone slab: $(block_state "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z")"
+[ "$(block_state "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z")" = "minecraft:cut_red_sandstone_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla cut red sandstone slab lost its non-default state: $(block_state "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z")"
+ctl tp "$((CUTREDSANDSTONESLAB_X-1)).5" "$((CUTREDSANDSTONESLAB_Y+1))" "$((CUTREDSANDSTONESLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the cut red sandstone slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla cut red sandstone slab: $reply"
+ctl wait 6
+converted_cut_red_sandstone_slab_id=$(block_name "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z")
+converted_cut_red_sandstone_slab_state=$(block_state "$CUTREDSANDSTONESLAB_X" "$CUTREDSANDSTONESLAB_Y" "$CUTREDSANDSTONESLAB_Z")
+echo "cut red sandstone slab after the reinforcer: $converted_cut_red_sandstone_slab_id / $converted_cut_red_sandstone_slab_state"
+if [ "$SELFTEST" = cut-red-sandstone-slab ]; then
+    [ "$converted_cut_red_sandstone_slab_state" = "securitycraft:reinforced_cut_red_sandstone_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_red_sandstone_slab_state)"
+fi
+[ "$converted_cut_red_sandstone_slab_id" = securitycraft:reinforced_cut_red_sandstone_slab ] \
+    || fail "the cut red sandstone slab did not convert to the reinforced counterpart ($converted_cut_red_sandstone_slab_id)"
+[ "$converted_cut_red_sandstone_slab_state" = "securitycraft:reinforced_cut_red_sandstone_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_cut_red_sandstone_slab_state)"
+
+echo "PASS-cut-red-sandstone-slab: a placed vanilla minecraft:cut_red_sandstone_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_cut_red_sandstone_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the cut copper slab and all earlier pairs from the earlier phases stayed green; the cut red sandstone slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cut_red_sandstone_slab to securitycraft:reinforced_cut_red_sandstone_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-red-sandstone-slab"
+
+# Phase 131: the cut sandstone slab pair. The jar's reinforced_cut_sandstone_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the cut sandstone texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:cut_sandstone_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 130's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-130 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=cut-sandstone-slab inverts the
+# waterlogged copy.
+say "phase 131: the cut sandstone slab pair copies type and waterlogged"
+CUTSANDSTONESLAB_X=$TUFFCUBE_X; CUTSANDSTONESLAB_Y=$TUFFCUBE_Y; CUTSANDSTONESLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $CUTSANDSTONESLAB_X $((CUTSANDSTONESLAB_Y-1)) $CUTSANDSTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $CUTSANDSTONESLAB_X $CUTSANDSTONESLAB_Y $CUTSANDSTONESLAB_Z minecraft:cut_sandstone_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((CUTSANDSTONESLAB_X-2)) $((CUTSANDSTONESLAB_Y-1)) $CUTSANDSTONESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((CUTSANDSTONESLAB_X-1)) $((CUTSANDSTONESLAB_Y-2)) $((CUTSANDSTONESLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla cut sandstone slab before: $(block_name "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z") / $(block_state "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z")"
+[ "$(block_name "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z")" = minecraft:cut_sandstone_slab ] \
+    || fail "the game refused the vanilla cut sandstone slab: $(block_state "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z")"
+[ "$(block_state "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z")" = "minecraft:cut_sandstone_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla cut sandstone slab lost its non-default state: $(block_state "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z")"
+ctl tp "$((CUTSANDSTONESLAB_X-1)).5" "$((CUTSANDSTONESLAB_Y+1))" "$((CUTSANDSTONESLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the cut sandstone slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla cut sandstone slab: $reply"
+ctl wait 6
+converted_cut_sandstone_slab_id=$(block_name "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z")
+converted_cut_sandstone_slab_state=$(block_state "$CUTSANDSTONESLAB_X" "$CUTSANDSTONESLAB_Y" "$CUTSANDSTONESLAB_Z")
+echo "cut sandstone slab after the reinforcer: $converted_cut_sandstone_slab_id / $converted_cut_sandstone_slab_state"
+if [ "$SELFTEST" = cut-sandstone-slab ]; then
+    [ "$converted_cut_sandstone_slab_state" = "securitycraft:reinforced_cut_sandstone_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_cut_sandstone_slab_state)"
+fi
+[ "$converted_cut_sandstone_slab_id" = securitycraft:reinforced_cut_sandstone_slab ] \
+    || fail "the cut sandstone slab did not convert to the reinforced counterpart ($converted_cut_sandstone_slab_id)"
+[ "$converted_cut_sandstone_slab_state" = "securitycraft:reinforced_cut_sandstone_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_cut_sandstone_slab_state)"
+
+echo "PASS-cut-sandstone-slab: a placed vanilla minecraft:cut_sandstone_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_cut_sandstone_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the cut red sandstone slab and all earlier pairs from the earlier phases stayed green; the cut sandstone slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cut_sandstone_slab to securitycraft:reinforced_cut_sandstone_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-sandstone-slab"
+
+# Phase 132: the dark oak slab pair. The jar's reinforced_dark_oak_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the dark oak planks texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:dark_oak_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 131's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-131 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=dark-oak-slab inverts the
+# waterlogged copy.
+say "phase 132: the dark oak slab pair copies type and waterlogged"
+DARKOAKSLAB_X=$TUFFCUBE_X; DARKOAKSLAB_Y=$TUFFCUBE_Y; DARKOAKSLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $DARKOAKSLAB_X $((DARKOAKSLAB_Y-1)) $DARKOAKSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $DARKOAKSLAB_X $DARKOAKSLAB_Y $DARKOAKSLAB_Z minecraft:dark_oak_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((DARKOAKSLAB_X-2)) $((DARKOAKSLAB_Y-1)) $DARKOAKSLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((DARKOAKSLAB_X-1)) $((DARKOAKSLAB_Y-2)) $((DARKOAKSLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla dark oak slab before: $(block_name "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z") / $(block_state "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z")"
+[ "$(block_name "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z")" = minecraft:dark_oak_slab ] \
+    || fail "the game refused the vanilla dark oak slab: $(block_state "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z")"
+[ "$(block_state "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z")" = "minecraft:dark_oak_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla dark oak slab lost its non-default state: $(block_state "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z")"
+ctl tp "$((DARKOAKSLAB_X-1)).5" "$((DARKOAKSLAB_Y+1))" "$((DARKOAKSLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the dark oak slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla dark oak slab: $reply"
+ctl wait 6
+converted_dark_oak_slab_id=$(block_name "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z")
+converted_dark_oak_slab_state=$(block_state "$DARKOAKSLAB_X" "$DARKOAKSLAB_Y" "$DARKOAKSLAB_Z")
+echo "dark oak slab after the reinforcer: $converted_dark_oak_slab_id / $converted_dark_oak_slab_state"
+if [ "$SELFTEST" = dark-oak-slab ]; then
+    [ "$converted_dark_oak_slab_state" = "securitycraft:reinforced_dark_oak_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_dark_oak_slab_state)"
+fi
+[ "$converted_dark_oak_slab_id" = securitycraft:reinforced_dark_oak_slab ] \
+    || fail "the dark oak slab did not convert to the reinforced counterpart ($converted_dark_oak_slab_id)"
+[ "$converted_dark_oak_slab_state" = "securitycraft:reinforced_dark_oak_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_dark_oak_slab_state)"
+
+echo "PASS-dark-oak-slab: a placed vanilla minecraft:dark_oak_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_dark_oak_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the cut sandstone slab and all earlier pairs from the earlier phases stayed green; the dark oak slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:dark_oak_slab to securitycraft:reinforced_dark_oak_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-oak-slab"
+
+# Phase 133: the dark prismarine slab pair. The jar's reinforced_dark_prismarine_slab
+# blockstate varies only on type (bottom/top/double), its slab/slab-top models hang
+# off the carried reinforced slab parents with the dark prismarine texture, and
+# its ReinforcedSlabBlock class declares TYPE and WATERLOGGED (SimpleWaterloggedBlock);
+# 26.3's minecraft:dark_prismarine_slab declares type x waterlogged (6 states), so both
+# are copied. The rig reuses phase 132's cell verbatim and the owner gameplay
+# interact path of phases 24/25/27/55/57-132 (menu closed first; not the
+# phase-56 op-gated harness commands). SELFTEST=dark-prismarine-slab inverts the
+# waterlogged copy.
+say "phase 133: the dark prismarine slab pair copies type and waterlogged"
+DARKPRISMARINESLAB_X=$TUFFCUBE_X; DARKPRISMARINESLAB_Y=$TUFFCUBE_Y; DARKPRISMARINESLAB_Z=$TUFFCUBE_Z
+ctl command "setblock $DARKPRISMARINESLAB_X $((DARKPRISMARINESLAB_Y-1)) $DARKPRISMARINESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $DARKPRISMARINESLAB_X $DARKPRISMARINESLAB_Y $DARKPRISMARINESLAB_Z minecraft:dark_prismarine_slab[type=top,waterlogged=true]" >/dev/null
+ctl command "setblock $((DARKPRISMARINESLAB_X-2)) $((DARKPRISMARINESLAB_Y-1)) $DARKPRISMARINESLAB_Z minecraft:stone" >/dev/null
+ctl command "setblock $((DARKPRISMARINESLAB_X-1)) $((DARKPRISMARINESLAB_Y-2)) $((DARKPRISMARINESLAB_Z+1)) minecraft:stone" >/dev/null
+ctl wait 4
+echo "vanilla dark prismarine slab before: $(block_name "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z") / $(block_state "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z")"
+[ "$(block_name "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z")" = minecraft:dark_prismarine_slab ] \
+    || fail "the game refused the vanilla dark prismarine slab: $(block_state "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z")"
+[ "$(block_state "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z")" = "minecraft:dark_prismarine_slab[type=top,waterlogged=true]" ] \
+    || fail "the placed vanilla dark prismarine slab lost its non-default state: $(block_state "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z")"
+ctl tp "$((DARKPRISMARINESLAB_X-1)).5" "$((DARKPRISMARINESLAB_Y+1))" "$((DARKPRISMARINESLAB_Z+1)).5" >/dev/null
+ctl wait 3
+ctl look-at block "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+ctl close >/dev/null 2>&1 || true
+ctl wait 3
+echo "screen before the dark prismarine slab conversion: $(ctl screen | jq -r '.screen // "?"')"
+ctl select securitycraft:universal_block_reinforcer_lvl1 >/dev/null
+ctl look-at block "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z" up >/dev/null 2>&1 || true
+ctl wait 2
+reply=$(ctl interact "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z" 2>&1 || true)
+echo "reinforcer on the vanilla dark prismarine slab: $reply"
+ctl wait 6
+converted_dark_prismarine_slab_id=$(block_name "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z")
+converted_dark_prismarine_slab_state=$(block_state "$DARKPRISMARINESLAB_X" "$DARKPRISMARINESLAB_Y" "$DARKPRISMARINESLAB_Z")
+echo "dark prismarine slab after the reinforcer: $converted_dark_prismarine_slab_id / $converted_dark_prismarine_slab_state"
+if [ "$SELFTEST" = dark-prismarine-slab ]; then
+    [ "$converted_dark_prismarine_slab_state" = "securitycraft:reinforced_dark_prismarine_slab[type=top,waterlogged=false]" ] \
+        || fail_selftest "SELFTEST: expected waterlogged NOT to be copied ($converted_dark_prismarine_slab_state)"
+fi
+[ "$converted_dark_prismarine_slab_id" = securitycraft:reinforced_dark_prismarine_slab ] \
+    || fail "the dark prismarine slab did not convert to the reinforced counterpart ($converted_dark_prismarine_slab_id)"
+[ "$converted_dark_prismarine_slab_state" = "securitycraft:reinforced_dark_prismarine_slab[type=top,waterlogged=true]" ] \
+    || fail "the copied state lost type=top,waterlogged=true ($converted_dark_prismarine_slab_state)"
+
+echo "PASS-dark-prismarine-slab: a placed vanilla minecraft:dark_prismarine_slab[type=top,waterlogged=true] converted to securitycraft:reinforced_dark_prismarine_slab with type=top and waterlogged=true both copied (read from parsed ctl block), called by the owner via gameplay interact after closing any menu (not the op-gated harness commands of phase 56, which stay green in the same leg); the dark oak slab and all earlier pairs from the earlier phases stayed green; the dark prismarine slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:dark_prismarine_slab to securitycraft:reinforced_dark_prismarine_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-prismarine-slab"
+
 echo "PASS-universal: the carried remover converted a placed reinforced iron block to minecraft:iron_block while its owner and code survived, the reinforcer converted it back with the same state, and a plain vanilla stone under the same tool stayed minecraft:stone"
 
 echo "PASS-keypad-door: the passcode door saved its owner and code, a wrong code left both halves open=false, the owner's right code flipped both halves to open=true, and its scheduled tick closed them both; a vanilla iron door beside it opened on redstone with no code"
@@ -6003,5 +7541,5 @@ echo "PASS-smoker: the passcode smoker saved its owner and code, a wrong code le
 
 echo "PASS-furnace: the passcode furnace saved its owner and code, a wrong code left no menu and no slots, the right code opened its three-slot block-backed menu, raw iron and coal cooked into one iron ingot with the input consumed and lit=true, and the code and output survived a relaunch; an unprotected vanilla furnace opened with no code"
 
-echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code; the wider reinforced family converted a rotated vanilla oak_log[axis=x] into securitycraft:reinforced_oak_log with axis copied, inverted by SELFTEST=oak-log; the reinforced-oak-fence-gate pair copied facing, in_wall, open and powered from an open vanilla gate into securitycraft:reinforced_oak_fence_gate, inverted by SELFTEST=oak-fence-gate; and the reinforcer harness commands rinfo/rmenu/ropen/rput/rtake are operator-only — a level-0 LAN guest was refused all five with no readout, no menu and nothing conjured, while the owner's op path still answered (inverted by SELFTEST=commandauthz); the polished tuff cube pair converted a placed vanilla minecraft:polished_tuff to securitycraft:reinforced_polished_tuff via the owner's gameplay interact, inverted by SELFTEST=polished-tuff-cube; the chiseled tuff cube pair converted a placed vanilla minecraft:chiseled_tuff to securitycraft:reinforced_chiseled_tuff via the owner's gameplay interact, inverted by SELFTEST=chiseled-tuff-cube; the chiseled tuff bricks cube pair converted a placed vanilla minecraft:chiseled_tuff_bricks to securitycraft:reinforced_chiseled_tuff_bricks via the owner's gameplay interact, inverted by SELFTEST=chiseled-tuff-bricks-cube; the polished tuff slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:polished_tuff_slab to securitycraft:reinforced_polished_tuff_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-tuff-slab; the polished tuff stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_tuff_stairs to securitycraft:reinforced_polished_tuff_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-tuff-stairs; the tuff brick slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:tuff_brick_slab to securitycraft:reinforced_tuff_brick_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-brick-slab; the tuff brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:tuff_brick_stairs to securitycraft:reinforced_tuff_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-brick-stairs; the tuff bricks cube pair converted a placed vanilla minecraft:tuff_bricks to securitycraft:reinforced_tuff_bricks via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-bricks-cube; the tuff slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:tuff_slab to securitycraft:reinforced_tuff_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-slab; the tuff stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:tuff_stairs to securitycraft:reinforced_tuff_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-stairs; the acacia stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:acacia_stairs to securitycraft:reinforced_acacia_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=acacia-stairs; the andesite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:andesite_stairs to securitycraft:reinforced_andesite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=andesite-stairs; the bamboo mosaic stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:bamboo_mosaic_stairs to securitycraft:reinforced_bamboo_mosaic_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=bamboo-mosaic-stairs; the bamboo stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:bamboo_stairs to securitycraft:reinforced_bamboo_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=bamboo-stairs; the birch stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:birch_stairs to securitycraft:reinforced_birch_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=birch-stairs; the blackstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:blackstone_stairs to securitycraft:reinforced_blackstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=blackstone-stairs; the brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:brick_stairs to securitycraft:reinforced_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=brick-stairs; the cherry stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cherry_stairs to securitycraft:reinforced_cherry_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cherry-stairs; the cobbled deepslate stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cobbled_deepslate_stairs to securitycraft:reinforced_cobbled_deepslate_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cobbled-deepslate-stairs; the cobblestone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cobblestone_stairs to securitycraft:reinforced_cobblestone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cobblestone-stairs; the crimson stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:crimson_stairs to securitycraft:reinforced_crimson_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=crimson-stairs; the crystal quartz stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed counterpart securitycraft:crystal_quartz_stairs to securitycraft:reinforced_crystal_quartz_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=crystal-quartz-stairs; the cut copper stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cut_copper_stairs to securitycraft:reinforced_cut_copper_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-copper-stairs; the dark oak stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:dark_oak_stairs to securitycraft:reinforced_dark_oak_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-oak-stairs; the dark prismarine stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:dark_prismarine_stairs to securitycraft:reinforced_dark_prismarine_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-prismarine-stairs; the deepslate brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:deepslate_brick_stairs to securitycraft:reinforced_deepslate_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=deepslate-brick-stairs; the deepslate tile stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:deepslate_tile_stairs to securitycraft:reinforced_deepslate_tile_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=deepslate-tile-stairs; the diorite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:diorite_stairs to securitycraft:reinforced_diorite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=diorite-stairs; the end stone brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:end_stone_brick_stairs to securitycraft:reinforced_end_stone_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=end-stone-brick-stairs; the exposed cut copper stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:exposed_cut_copper_stairs to securitycraft:reinforced_exposed_cut_copper_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=exposed-cut-copper-stairs; the granite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:granite_stairs to securitycraft:reinforced_granite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=granite-stairs; the jungle stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:jungle_stairs to securitycraft:reinforced_jungle_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=jungle-stairs; the mangrove stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mangrove_stairs to securitycraft:reinforced_mangrove_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mangrove-stairs; the mossy cobblestone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mossy_cobblestone_stairs to securitycraft:reinforced_mossy_cobblestone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mossy-cobblestone-stairs; the mossy stone brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mossy_stone_brick_stairs to securitycraft:reinforced_mossy_stone_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mossy-stone-brick-stairs; the mud brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mud_brick_stairs to securitycraft:reinforced_mud_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mud-brick-stairs; the nether brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:nether_brick_stairs to securitycraft:reinforced_nether_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=nether-brick-stairs; the oxidized cut copper stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:oxidized_cut_copper_stairs to securitycraft:reinforced_oxidized_cut_copper_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=oxidized-cut-copper-stairs; the polished andesite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_andesite_stairs to securitycraft:reinforced_polished_andesite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-andesite-stairs; the polished blackstone brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_blackstone_brick_stairs to securitycraft:reinforced_polished_blackstone_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-blackstone-brick-stairs; the polished blackstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_blackstone_stairs to securitycraft:reinforced_polished_blackstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-blackstone-stairs; the polished deepslate stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_deepslate_stairs to securitycraft:reinforced_polished_deepslate_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-deepslate-stairs; the polished diorite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_diorite_stairs to securitycraft:reinforced_polished_diorite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-diorite-stairs; the polished granite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_granite_stairs to securitycraft:reinforced_polished_granite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-granite-stairs; the prismarine brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:prismarine_brick_stairs to securitycraft:reinforced_prismarine_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=prismarine-brick-stairs; the prismarine stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:prismarine_stairs to securitycraft:reinforced_prismarine_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=prismarine-stairs"
+echo "PASS: the key panel placed a keypad and the reinforced door item placed both halves; a fresh keypad set a code without opening anything (a three-digit code refused); a wrong code left the reinforced door closed; a reopened screen started empty and five wrong codes did NOT rate-limit a correct one without the smart module; the right code then powered the keypad and opened the door beside it; the door closed when the signal ran out; a second keypad with the same code but no door powered on and opened nothing; an empty submit stored nothing; and a hand click cannot open the reinforced door; the harming module recipe crafted from seven iron, paper and an arrow and consumed them; the placer became the keypad's owner, the owner installed the module, a wrong code took two hearts and a right code none, and the module dropped when the keypad broke — and survived a level-side /setblock removal as a dropped item; a keypad without the module did not hurt a wrong code; and only the owner may set a keypad's first code — a stranger's click opened no set screen, a set screen that outlived an owner change stored nothing, the owner set it, and a stranger's /securitycraft code was refused; the allowlist module crafted from seven iron and two paper was installed on a coded keypad and an allowed click with nothing typed powered it and opened its door without a code screen, while swapping the player for a stranger restored the code screen and left the door closed; the denylist module crafted from seven iron, paper and an ink sac was installed on a coded keypad and a listed player's click opened nothing, powered nothing and left the door closed, while swapping the list to a stranger restored the code screen with the door still closed; the smart module crafted from seven iron, paper and an ender pearl was installed on a second coded keypad and five wrong codes then made the right one read status=6 with the keypad unpowered and the door closed, while the same five wrong codes on a keypad without the module still opened it; the disguise module crafted from seven iron, paper and a painting was installed on a fresh keypad and an --offscreen screenshot of that very keypad changed from its own texture to the fixed green tint (a parsed pixel difference, inverted by SELFTEST=disguise); and after quitting and relaunching the same world the code stored before the restart still opens the keypad and a wrong code is still refused; the passcode barrel saved its owner and code, a wrong code left it closed with no container slots (inverted by SELFTEST=container), the right code opened its 27 vanilla slots, eight ingots deposited there and survived a restart, an unknown id was refused, and an unprotected vanilla barrel opened without any code; the passcode furnace cooked raw iron and coal into one iron ingot while an unprotected vanilla furnace opened with no code; the passcode smoker cooked beef into one cooked_beef with its code while raw iron did not cook and an unprotected vanilla smoker opened with no code; the wider reinforced family converted a rotated vanilla oak_log[axis=x] into securitycraft:reinforced_oak_log with axis copied, inverted by SELFTEST=oak-log; the reinforced-oak-fence-gate pair copied facing, in_wall, open and powered from an open vanilla gate into securitycraft:reinforced_oak_fence_gate, inverted by SELFTEST=oak-fence-gate; and the reinforcer harness commands rinfo/rmenu/ropen/rput/rtake are operator-only — a level-0 LAN guest was refused all five with no readout, no menu and nothing conjured, while the owner's op path still answered (inverted by SELFTEST=commandauthz); the polished tuff cube pair converted a placed vanilla minecraft:polished_tuff to securitycraft:reinforced_polished_tuff via the owner's gameplay interact, inverted by SELFTEST=polished-tuff-cube; the chiseled tuff cube pair converted a placed vanilla minecraft:chiseled_tuff to securitycraft:reinforced_chiseled_tuff via the owner's gameplay interact, inverted by SELFTEST=chiseled-tuff-cube; the chiseled tuff bricks cube pair converted a placed vanilla minecraft:chiseled_tuff_bricks to securitycraft:reinforced_chiseled_tuff_bricks via the owner's gameplay interact, inverted by SELFTEST=chiseled-tuff-bricks-cube; the polished tuff slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:polished_tuff_slab to securitycraft:reinforced_polished_tuff_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-tuff-slab; the polished tuff stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_tuff_stairs to securitycraft:reinforced_polished_tuff_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-tuff-stairs; the tuff brick slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:tuff_brick_slab to securitycraft:reinforced_tuff_brick_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-brick-slab; the tuff brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:tuff_brick_stairs to securitycraft:reinforced_tuff_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-brick-stairs; the tuff bricks cube pair converted a placed vanilla minecraft:tuff_bricks to securitycraft:reinforced_tuff_bricks via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-bricks-cube; the tuff slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:tuff_slab to securitycraft:reinforced_tuff_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-slab; the tuff stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:tuff_stairs to securitycraft:reinforced_tuff_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=tuff-stairs; the acacia stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:acacia_stairs to securitycraft:reinforced_acacia_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=acacia-stairs; the andesite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:andesite_stairs to securitycraft:reinforced_andesite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=andesite-stairs; the bamboo mosaic stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:bamboo_mosaic_stairs to securitycraft:reinforced_bamboo_mosaic_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=bamboo-mosaic-stairs; the bamboo stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:bamboo_stairs to securitycraft:reinforced_bamboo_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=bamboo-stairs; the birch stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:birch_stairs to securitycraft:reinforced_birch_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=birch-stairs; the blackstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:blackstone_stairs to securitycraft:reinforced_blackstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=blackstone-stairs; the brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:brick_stairs to securitycraft:reinforced_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=brick-stairs; the cherry stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cherry_stairs to securitycraft:reinforced_cherry_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cherry-stairs; the cobbled deepslate stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cobbled_deepslate_stairs to securitycraft:reinforced_cobbled_deepslate_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cobbled-deepslate-stairs; the cobblestone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cobblestone_stairs to securitycraft:reinforced_cobblestone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cobblestone-stairs; the crimson stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:crimson_stairs to securitycraft:reinforced_crimson_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=crimson-stairs; the crystal quartz stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed counterpart securitycraft:crystal_quartz_stairs to securitycraft:reinforced_crystal_quartz_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=crystal-quartz-stairs; the cut copper stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:cut_copper_stairs to securitycraft:reinforced_cut_copper_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-copper-stairs; the dark oak stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:dark_oak_stairs to securitycraft:reinforced_dark_oak_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-oak-stairs; the dark prismarine stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:dark_prismarine_stairs to securitycraft:reinforced_dark_prismarine_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-prismarine-stairs; the deepslate brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:deepslate_brick_stairs to securitycraft:reinforced_deepslate_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=deepslate-brick-stairs; the deepslate tile stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:deepslate_tile_stairs to securitycraft:reinforced_deepslate_tile_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=deepslate-tile-stairs; the diorite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:diorite_stairs to securitycraft:reinforced_diorite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=diorite-stairs; the end stone brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:end_stone_brick_stairs to securitycraft:reinforced_end_stone_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=end-stone-brick-stairs; the exposed cut copper stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:exposed_cut_copper_stairs to securitycraft:reinforced_exposed_cut_copper_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=exposed-cut-copper-stairs; the granite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:granite_stairs to securitycraft:reinforced_granite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=granite-stairs; the jungle stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:jungle_stairs to securitycraft:reinforced_jungle_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=jungle-stairs; the mangrove stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mangrove_stairs to securitycraft:reinforced_mangrove_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mangrove-stairs; the mossy cobblestone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mossy_cobblestone_stairs to securitycraft:reinforced_mossy_cobblestone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mossy-cobblestone-stairs; the mossy stone brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mossy_stone_brick_stairs to securitycraft:reinforced_mossy_stone_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mossy-stone-brick-stairs; the mud brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:mud_brick_stairs to securitycraft:reinforced_mud_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=mud-brick-stairs; the nether brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:nether_brick_stairs to securitycraft:reinforced_nether_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=nether-brick-stairs; the oxidized cut copper stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:oxidized_cut_copper_stairs to securitycraft:reinforced_oxidized_cut_copper_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=oxidized-cut-copper-stairs; the polished andesite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_andesite_stairs to securitycraft:reinforced_polished_andesite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-andesite-stairs; the polished blackstone brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_blackstone_brick_stairs to securitycraft:reinforced_polished_blackstone_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-blackstone-brick-stairs; the polished blackstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_blackstone_stairs to securitycraft:reinforced_polished_blackstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-blackstone-stairs; the polished deepslate stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_deepslate_stairs to securitycraft:reinforced_polished_deepslate_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-deepslate-stairs; the polished diorite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_diorite_stairs to securitycraft:reinforced_polished_diorite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-diorite-stairs; the polished granite stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:polished_granite_stairs to securitycraft:reinforced_polished_granite_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=polished-granite-stairs; the prismarine brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:prismarine_brick_stairs to securitycraft:reinforced_prismarine_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=prismarine-brick-stairs; the prismarine stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:prismarine_stairs to securitycraft:reinforced_prismarine_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=prismarine-stairs; the purpur stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:purpur_stairs to securitycraft:reinforced_purpur_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=purpur-stairs; the quartz stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:quartz_stairs to securitycraft:reinforced_quartz_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=quartz-stairs; the red nether brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:red_nether_brick_stairs to securitycraft:reinforced_red_nether_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=red-nether-brick-stairs; the red sandstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:red_sandstone_stairs to securitycraft:reinforced_red_sandstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=red-sandstone-stairs; the sandstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:sandstone_stairs to securitycraft:reinforced_sandstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=sandstone-stairs; the smooth crystal quartz stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed securitycraft:smooth_crystal_quartz_stairs to securitycraft:reinforced_smooth_crystal_quartz_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=smooth-crystal-quartz-stairs; the smooth quartz stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:smooth_quartz_stairs to securitycraft:reinforced_smooth_quartz_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=smooth-quartz-stairs; the smooth red sandstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:smooth_red_sandstone_stairs to securitycraft:reinforced_smooth_red_sandstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=smooth-red-sandstone-stairs; the smooth sandstone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:smooth_sandstone_stairs to securitycraft:reinforced_smooth_sandstone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=smooth-sandstone-stairs; the spruce stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:spruce_stairs to securitycraft:reinforced_spruce_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=spruce-stairs; the stone brick stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:stone_brick_stairs to securitycraft:reinforced_stone_brick_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=stone-brick-stairs; the stone stairs pair copied facing=east, half=top, shape=inner_left and waterlogged=true from a placed vanilla minecraft:stone_stairs to securitycraft:reinforced_stone_stairs via the owner's gameplay interact after closing any menu, inverted by SELFTEST=stone-stairs; the crystal quartz slab pair copied type=top and waterlogged=true from a placed securitycraft:crystal_quartz_slab to securitycraft:reinforced_crystal_quartz_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=crystal-quartz-slab; the cut copper slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cut_copper_slab to securitycraft:reinforced_cut_copper_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-copper-slab; the cut red sandstone slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cut_red_sandstone_slab to securitycraft:reinforced_cut_red_sandstone_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-red-sandstone-slab; the cut sandstone slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:cut_sandstone_slab to securitycraft:reinforced_cut_sandstone_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=cut-sandstone-slab; the dark oak slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:dark_oak_slab to securitycraft:reinforced_dark_oak_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-oak-slab; the dark prismarine slab pair copied type=top and waterlogged=true from a placed vanilla minecraft:dark_prismarine_slab to securitycraft:reinforced_dark_prismarine_slab via the owner's gameplay interact after closing any menu, inverted by SELFTEST=dark-prismarine-slab"
 # The cleanup trap prints the run's exit status as the last line.

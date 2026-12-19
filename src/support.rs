@@ -2267,26 +2267,49 @@ pub(crate) const REINFORCED_TUFF_BRICK_STAIRS: &str = "securitycraft:reinforced_
 pub(crate) const REINFORCED_TUFF_BRICKS: &str = "securitycraft:reinforced_tuff_bricks";
 pub(crate) const REINFORCED_TUFF_SLAB: &str = "securitycraft:reinforced_tuff_slab";
 pub(crate) const REINFORCED_TUFF_STAIRS: &str = "securitycraft:reinforced_tuff_stairs";
+pub(crate) const REINFORCED_ACACIA_SLAB: &str = "securitycraft:reinforced_acacia_slab";
+pub(crate) const REINFORCED_ANDESITE_SLAB: &str = "securitycraft:reinforced_andesite_slab";
 pub(crate) const REINFORCED_ACACIA_STAIRS: &str = "securitycraft:reinforced_acacia_stairs";
 pub(crate) const REINFORCED_ANDESITE_STAIRS: &str = "securitycraft:reinforced_andesite_stairs";
 pub(crate) const REINFORCED_BAMBOO_MOSAIC_STAIRS: &str =
     "securitycraft:reinforced_bamboo_mosaic_stairs";
+pub(crate) const REINFORCED_BAMBOO_MOSAIC_SLAB: &str =
+    "securitycraft:reinforced_bamboo_mosaic_slab";
+pub(crate) const REINFORCED_BAMBOO_SLAB: &str = "securitycraft:reinforced_bamboo_slab";
 pub(crate) const REINFORCED_BAMBOO_STAIRS: &str = "securitycraft:reinforced_bamboo_stairs";
+pub(crate) const REINFORCED_BIRCH_SLAB: &str = "securitycraft:reinforced_birch_slab";
 pub(crate) const REINFORCED_BIRCH_STAIRS: &str = "securitycraft:reinforced_birch_stairs";
+pub(crate) const REINFORCED_BLACKSTONE_SLAB: &str = "securitycraft:reinforced_blackstone_slab";
 pub(crate) const REINFORCED_BLACKSTONE_STAIRS: &str = "securitycraft:reinforced_blackstone_stairs";
+pub(crate) const REINFORCED_BRICK_SLAB: &str = "securitycraft:reinforced_brick_slab";
 pub(crate) const REINFORCED_BRICK_STAIRS: &str = "securitycraft:reinforced_brick_stairs";
+pub(crate) const REINFORCED_CHERRY_SLAB: &str = "securitycraft:reinforced_cherry_slab";
 pub(crate) const REINFORCED_CHERRY_STAIRS: &str = "securitycraft:reinforced_cherry_stairs";
+pub(crate) const REINFORCED_COBBLED_DEEPSLATE_SLAB: &str =
+    "securitycraft:reinforced_cobbled_deepslate_slab";
 pub(crate) const REINFORCED_COBBLED_DEEPSLATE_STAIRS: &str =
     "securitycraft:reinforced_cobbled_deepslate_stairs";
+pub(crate) const REINFORCED_COBBLESTONE_SLAB: &str = "securitycraft:reinforced_cobblestone_slab";
 pub(crate) const REINFORCED_COBBLESTONE_STAIRS: &str =
     "securitycraft:reinforced_cobblestone_stairs";
+pub(crate) const REINFORCED_CRIMSON_SLAB: &str = "securitycraft:reinforced_crimson_slab";
 pub(crate) const REINFORCED_CRIMSON_STAIRS: &str = "securitycraft:reinforced_crimson_stairs";
+pub(crate) const REINFORCED_CRYSTAL_QUARTZ_SLAB: &str =
+    "securitycraft:reinforced_crystal_quartz_slab";
 pub(crate) const REINFORCED_CRYSTAL_QUARTZ_STAIRS: &str =
     "securitycraft:reinforced_crystal_quartz_stairs";
+pub(crate) const REINFORCED_CUT_COPPER_SLAB: &str = "securitycraft:reinforced_cut_copper_slab";
 pub(crate) const REINFORCED_CUT_COPPER_STAIRS: &str = "securitycraft:reinforced_cut_copper_stairs";
+pub(crate) const REINFORCED_CUT_RED_SANDSTONE_SLAB: &str =
+    "securitycraft:reinforced_cut_red_sandstone_slab";
+pub(crate) const REINFORCED_CUT_SANDSTONE_SLAB: &str =
+    "securitycraft:reinforced_cut_sandstone_slab";
+pub(crate) const REINFORCED_DARK_OAK_SLAB: &str = "securitycraft:reinforced_dark_oak_slab";
 pub(crate) const REINFORCED_DARK_OAK_STAIRS: &str = "securitycraft:reinforced_dark_oak_stairs";
 pub(crate) const REINFORCED_DARK_PRISMARINE_STAIRS: &str =
     "securitycraft:reinforced_dark_prismarine_stairs";
+pub(crate) const REINFORCED_DARK_PRISMARINE_SLAB: &str =
+    "securitycraft:reinforced_dark_prismarine_slab";
 pub(crate) const REINFORCED_DEEPSLATE_BRICK_STAIRS: &str =
     "securitycraft:reinforced_deepslate_brick_stairs";
 pub(crate) const REINFORCED_DEEPSLATE_TILE_STAIRS: &str =
@@ -2323,6 +2346,28 @@ pub(crate) const REINFORCED_POLISHED_GRANITE_STAIRS: &str =
 pub(crate) const REINFORCED_PRISMARINE_BRICK_STAIRS: &str =
     "securitycraft:reinforced_prismarine_brick_stairs";
 pub(crate) const REINFORCED_PRISMARINE_STAIRS: &str = "securitycraft:reinforced_prismarine_stairs";
+pub(crate) const REINFORCED_PURPUR_STAIRS: &str = "securitycraft:reinforced_purpur_stairs";
+pub(crate) const REINFORCED_QUARTZ_STAIRS: &str = "securitycraft:reinforced_quartz_stairs";
+pub(crate) const REINFORCED_RED_NETHER_BRICK_STAIRS: &str =
+    "securitycraft:reinforced_red_nether_brick_stairs";
+pub(crate) const REINFORCED_RED_SANDSTONE_STAIRS: &str =
+    "securitycraft:reinforced_red_sandstone_stairs";
+pub(crate) const REINFORCED_SANDSTONE_STAIRS: &str = "securitycraft:reinforced_sandstone_stairs";
+pub(crate) const REINFORCED_SMOOTH_CRYSTAL_QUARTZ_STAIRS: &str =
+    "securitycraft:reinforced_smooth_crystal_quartz_stairs";
+pub(crate) const REINFORCED_SMOOTH_QUARTZ_STAIRS: &str =
+    "securitycraft:reinforced_smooth_quartz_stairs";
+pub(crate) const REINFORCED_SMOOTH_RED_SANDSTONE_STAIRS: &str =
+    "securitycraft:reinforced_smooth_red_sandstone_stairs";
+pub(crate) const REINFORCED_SMOOTH_SANDSTONE_STAIRS: &str =
+    "securitycraft:reinforced_smooth_sandstone_stairs";
+pub(crate) const REINFORCED_SPRUCE_STAIRS: &str = "securitycraft:reinforced_spruce_stairs";
+pub(crate) const REINFORCED_STONE_BRICK_STAIRS: &str =
+    "securitycraft:reinforced_stone_brick_stairs";
+pub(crate) const REINFORCED_STONE_STAIRS: &str = "securitycraft:reinforced_stone_stairs";
+pub(crate) const REINFORCED_WARPED_STAIRS: &str = "securitycraft:reinforced_warped_stairs";
+pub(crate) const REINFORCED_WEATHERED_CUT_COPPER_STAIRS: &str =
+    "securitycraft:reinforced_weathered_cut_copper_stairs";
 
 /// A fixed salt for the harness-only code readout: the state lives in process
 /// memory, never in a saved compound, so no plaintext code reaches disk.
