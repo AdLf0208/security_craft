@@ -1,11 +1,11 @@
 # SecurityCraft (keypad, reinforced door, passcode barrel/furnace/smoker/trapdoor/door and the five modules) — Horizon native mod
 
 The SecurityCraft port for **Horizon**, as a flat SDK package: mod API **0.2**, built
-against Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a` / horizon-mixins
+against Horizon `7ec3f5b46c2cd06bff377e8080bffef3e7edff19` / horizon-mixins
 `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`.
 
 - **`horizon-mod.toml`** — the only manifest and the only identity
-  (`id = "securitycraft"`, `version = "0.2.19"`, `side = "both"`, `[native]` pins).
+  (`id = "securitycraft"`, `version = "0.3.24"`, `side = "both"`, `[native]` pins).
 - **`src/runtime.rs`** — the pure rules (code shape, salted digest, verdict, entry,
   mode, signal countdown, who may set a code or install a module, the allowlist's and
   denylist's listed players, the wrong-code damage, the smart-module retry gate and the
@@ -60,7 +60,13 @@ against Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a` / horizon-mixins
   `reinforced_oak_log` → `minecraft:oak_log` pair copies its `axis` (a rotated vanilla log
   keeps its orientation), the `reinforced_oak_slab` → `minecraft:oak_slab` pair copies both
   `type` and `waterlogged`, and the `reinforced_oak_fence_gate` → `minecraft:oak_fence_gate`
-  pair copies all four of `facing`, `in_wall`, `open` and `powered`.
+  pair copies all four of `facing`, `in_wall`, `open` and `powered`. The whole stairs family is
+  carried the same way (oak, spruce, stone brick, stone, warped, weathered cut copper and the
+  rest): each `securitycraft:reinforced_<x>_stairs` converts to and from
+  `minecraft:<x>_stairs` (or the jar's own counterpart where one exists, e.g. crystal quartz)
+  copying `facing`, `half`, `shape` and `waterlogged`. The slab family is carried the same way
+  (`securitycraft:reinforced_<x>_slab` to and from `minecraft:<x>_slab`, or the jar's own
+  counterpart for crystal quartz), copying `type` and `waterlogged`.
 - **`securitycraft.hmod`** — the delivered package (built by
   `cargo horizon-mod build`, copied out of `target/`). Its only dependency is the SDK's
   `horizon-mod-api`, so it **packs no `Cargo.lock`**: R10 accepts a lock only as the
@@ -70,27 +76,23 @@ against Horizon `0a875da91dbb0fdcb7ba8c42c11341aa229af51a` / horizon-mixins
 
 ## Build and check
 
-The campaign's `build-slot.sh` is a **lease**; the commands inside are the SDK tool's
-own. Compile steps now forward to the repaired second box automatically — do **not**
-set `BUILD_LOCAL=1`. The relative `--port ports/securitycraft` form is required for
-forwarding, and the remote starts each command inside the mirrored port directory
-(no `cd` wrapper):
+The slice pipeline is hosted (Tier G primary): `ports/tools/gh-slice.sh` prepares
+`test/github-actions-securitycraft` on the author repo, dispatches the workflow and mirrors its
+logs; `build-slot.sh`/`remote-slot.sh` are exit-77 refusal stubs since 2026-12-15. The commands
+inside a run are the SDK tool's own:
 
 ```sh
-ports/tools/build-slot.sh run --job W1-securitycraft --port ports/securitycraft --step test -- \
-    bash -c 'CARGO_INCREMENTAL=0 cargo test --offline'
-ports/tools/build-slot.sh run --job W1-securitycraft --port ports/securitycraft --step lint -- \
-    bash -c 'cargo fmt --check && cargo clippy --all-targets --offline -- -D warnings'
-ports/tools/build-slot.sh run --job W1-securitycraft --port ports/securitycraft --step build -- \
-    bash -c 'rm -f Cargo.lock && CARGO_INCREMENTAL=0 cargo horizon-mod build'
-ports/tools/build-slot.sh run --job W1-securitycraft --port ports/securitycraft --step check -- \
-    bash -c 'cargo horizon-mod check securitycraft.hmod &&
-        cargo horizon-mod fits securitycraft.hmod --build 0a875da'
+cd ports/securitycraft
+cargo test --offline
+cargo fmt --check && cargo clippy --all-targets --offline -- -D warnings
+rm -f Cargo.lock && CARGO_INCREMENTAL=0 cargo horizon-mod build
+cargo horizon-mod check securitycraft.hmod &&
+    cargo horizon-mod fits securitycraft.hmod --build 7ec3f5b
 ```
 
 `cargo horizon-mod` fetches the pinned SDK into `.horizon/sdk/` (gitignored, never
 packed). `build` **packs** the `.hmod`; it does not compile against the game — that is
-the launcher's `native-build`.
+the launcher's `native-build`, run inside the hosted workflow.
 
 ## In game
 
@@ -111,8 +113,9 @@ before the restart still opens the keypad).
 `SELFTEST=1`, `SELFTEST=harming`, `SELFTEST=nonloot`, `SELFTEST=owner`, `SELFTEST=allow`,
 `SELFTEST=deny`, `SELFTEST=smart`, `SELFTEST=disguise`, `SELFTEST=container`,
 `SELFTEST=furnace`, `SELFTEST=smoker`, `SELFTEST=keypad-trapdoor` and
-`SELFTEST=keypad-door-full`, `SELFTEST=universal`, `SELFTEST=reinforcer-menu` and
-`SELFTEST=oak-log` prove the
+`SELFTEST=keypad-door-full`, `SELFTEST=universal`, `SELFTEST=reinforcer-menu`,
+`SELFTEST=oak-log`, `SELFTEST=stone-stairs`, `SELFTEST=warped-stairs` and
+`SELFTEST=weathered-cut-copper-stairs` prove the
 assertions can fail, and
 `GAME=$CONTROL_GAME` runs the same scenario on an unmodified game, which fails at the
 first mod id. The evidence is under `ports/_shared/evidence/securitycraft-e2e/`.
