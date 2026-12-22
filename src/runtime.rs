@@ -592,7 +592,7 @@ fn decode_hex(text: &str) -> Option<Vec<u8>> {
         return None;
     }
     let mut bytes = Vec::with_capacity(text.len() / 2);
-    for pair in text.as_bytes().chunks_exact(2) {
+    for pair in text.as_bytes().as_chunks::<2>().0 {
         let high = hex_digit(pair[0])?;
         let low = hex_digit(pair[1])?;
         bytes.push(high << 4 | low);
@@ -630,12 +630,12 @@ fn sha256(message: &[u8]) -> [u8; 32] {
         padded.push(0);
     }
     padded.extend_from_slice(&bit_length.to_be_bytes());
-    for block in padded.chunks_exact(64) {
+    for block in padded.as_chunks::<64>().0 {
         sha256_compress(&mut state, block);
     }
     let mut digest = [0u8; 32];
-    for (word, chunk) in state.iter().zip(digest.chunks_exact_mut(4)) {
-        chunk.copy_from_slice(&word.to_be_bytes());
+    for (word, chunk) in state.iter().zip(digest.as_chunks_mut::<4>().0) {
+        chunk[..].copy_from_slice(&word.to_be_bytes());
     }
     digest
 }
@@ -726,7 +726,7 @@ const SHA256_INITIAL: [u32; 8] = [
 /// sixty-four rounds over the working variables.
 fn sha256_compress(state: &mut [u32; 8], block: &[u8]) {
     let mut schedule = [0u32; 64];
-    for (word, chunk) in schedule.iter_mut().zip(block.chunks_exact(4)) {
+    for (word, chunk) in schedule.iter_mut().zip(block.as_chunks::<4>().0) {
         *word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
     }
     for index in 16..64 {
@@ -901,7 +901,7 @@ pub fn furnace_tick(state: &mut FurnaceState, input: FurnaceTick) -> FurnaceStep
 #[must_use]
 pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
     // Upstream's two maps are inverses over the same `(reinforced, vanilla)` pairs.
-    const PAIRS: [(&str, &str); 80] = [
+    const PAIRS: [(&str, &str); 130] = [
         ("securitycraft:reinforced_stone", "minecraft:stone"),
         (
             "securitycraft:reinforced_iron_block",
@@ -1058,16 +1058,36 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "minecraft:tuff_stairs",
         ),
         (
+            "securitycraft:reinforced_acacia_slab",
+            "minecraft:acacia_slab",
+        ),
+        (
             "securitycraft:reinforced_acacia_stairs",
             "minecraft:acacia_stairs",
+        ),
+        (
+            "securitycraft:reinforced_andesite_slab",
+            "minecraft:andesite_slab",
         ),
         (
             "securitycraft:reinforced_andesite_stairs",
             "minecraft:andesite_stairs",
         ),
         (
+            "securitycraft:reinforced_bamboo_mosaic_slab",
+            "minecraft:bamboo_mosaic_slab",
+        ),
+        (
             "securitycraft:reinforced_bamboo_mosaic_stairs",
             "minecraft:bamboo_mosaic_stairs",
+        ),
+        (
+            "securitycraft:reinforced_bamboo_slab",
+            "minecraft:bamboo_slab",
+        ),
+        (
+            "securitycraft:reinforced_birch_slab",
+            "minecraft:birch_slab",
         ),
         (
             "securitycraft:reinforced_bamboo_stairs",
@@ -1078,24 +1098,48 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
             "minecraft:birch_stairs",
         ),
         (
+            "securitycraft:reinforced_blackstone_slab",
+            "minecraft:blackstone_slab",
+        ),
+        (
             "securitycraft:reinforced_blackstone_stairs",
             "minecraft:blackstone_stairs",
+        ),
+        (
+            "securitycraft:reinforced_brick_slab",
+            "minecraft:brick_slab",
         ),
         (
             "securitycraft:reinforced_brick_stairs",
             "minecraft:brick_stairs",
         ),
         (
+            "securitycraft:reinforced_cherry_slab",
+            "minecraft:cherry_slab",
+        ),
+        (
             "securitycraft:reinforced_cherry_stairs",
             "minecraft:cherry_stairs",
+        ),
+        (
+            "securitycraft:reinforced_cobbled_deepslate_slab",
+            "minecraft:cobbled_deepslate_slab",
         ),
         (
             "securitycraft:reinforced_cobbled_deepslate_stairs",
             "minecraft:cobbled_deepslate_stairs",
         ),
         (
+            "securitycraft:reinforced_cobblestone_slab",
+            "minecraft:cobblestone_slab",
+        ),
+        (
             "securitycraft:reinforced_cobblestone_stairs",
             "minecraft:cobblestone_stairs",
+        ),
+        (
+            "securitycraft:reinforced_crimson_slab",
+            "minecraft:crimson_slab",
         ),
         (
             "securitycraft:reinforced_crimson_stairs",
@@ -1200,6 +1244,162 @@ pub fn converted_block(id: &str, to_reinforced: bool) -> Option<&'static str> {
         (
             "securitycraft:reinforced_prismarine_stairs",
             "minecraft:prismarine_stairs",
+        ),
+        (
+            "securitycraft:reinforced_purpur_stairs",
+            "minecraft:purpur_stairs",
+        ),
+        (
+            "securitycraft:reinforced_quartz_stairs",
+            "minecraft:quartz_stairs",
+        ),
+        (
+            "securitycraft:reinforced_red_nether_brick_stairs",
+            "minecraft:red_nether_brick_stairs",
+        ),
+        (
+            "securitycraft:reinforced_red_sandstone_stairs",
+            "minecraft:red_sandstone_stairs",
+        ),
+        (
+            "securitycraft:reinforced_sandstone_stairs",
+            "minecraft:sandstone_stairs",
+        ),
+        (
+            "securitycraft:reinforced_smooth_crystal_quartz_stairs",
+            "securitycraft:smooth_crystal_quartz_stairs",
+        ),
+        (
+            "securitycraft:reinforced_smooth_quartz_stairs",
+            "minecraft:smooth_quartz_stairs",
+        ),
+        (
+            "securitycraft:reinforced_smooth_red_sandstone_stairs",
+            "minecraft:smooth_red_sandstone_stairs",
+        ),
+        (
+            "securitycraft:reinforced_smooth_sandstone_stairs",
+            "minecraft:smooth_sandstone_stairs",
+        ),
+        (
+            "securitycraft:reinforced_spruce_stairs",
+            "minecraft:spruce_stairs",
+        ),
+        (
+            "securitycraft:reinforced_stone_brick_stairs",
+            "minecraft:stone_brick_stairs",
+        ),
+        (
+            "securitycraft:reinforced_stone_stairs",
+            "minecraft:stone_stairs",
+        ),
+        (
+            "securitycraft:reinforced_warped_stairs",
+            "minecraft:warped_stairs",
+        ),
+        (
+            "securitycraft:reinforced_weathered_cut_copper_stairs",
+            "minecraft:weathered_cut_copper_stairs",
+        ),
+        (
+            "securitycraft:reinforced_crystal_quartz_slab",
+            "securitycraft:crystal_quartz_slab",
+        ),
+        (
+            "securitycraft:reinforced_cut_copper_slab",
+            "minecraft:cut_copper_slab",
+        ),
+        (
+            "securitycraft:reinforced_cut_red_sandstone_slab",
+            "minecraft:cut_red_sandstone_slab",
+        ),
+        (
+            "securitycraft:reinforced_cut_sandstone_slab",
+            "minecraft:cut_sandstone_slab",
+        ),
+        (
+            "securitycraft:reinforced_dark_oak_slab",
+            "minecraft:dark_oak_slab",
+        ),
+        (
+            "securitycraft:reinforced_dark_prismarine_slab",
+            "minecraft:dark_prismarine_slab",
+        ),
+        (
+            "securitycraft:reinforced_deepslate_brick_slab",
+            "minecraft:deepslate_brick_slab",
+        ),
+        (
+            "securitycraft:reinforced_deepslate_tile_slab",
+            "minecraft:deepslate_tile_slab",
+        ),
+        (
+            "securitycraft:reinforced_diorite_slab",
+            "minecraft:diorite_slab",
+        ),
+        (
+            "securitycraft:reinforced_end_stone_brick_slab",
+            "minecraft:end_stone_brick_slab",
+        ),
+        (
+            "securitycraft:reinforced_exposed_cut_copper_slab",
+            "minecraft:exposed_cut_copper_slab",
+        ),
+        (
+            "securitycraft:reinforced_granite_slab",
+            "minecraft:granite_slab",
+        ),
+        (
+            "securitycraft:reinforced_jungle_slab",
+            "minecraft:jungle_slab",
+        ),
+        (
+            "securitycraft:reinforced_mangrove_slab",
+            "minecraft:mangrove_slab",
+        ),
+        (
+            "securitycraft:reinforced_mossy_cobblestone_slab",
+            "minecraft:mossy_cobblestone_slab",
+        ),
+        (
+            "securitycraft:reinforced_mossy_stone_brick_slab",
+            "minecraft:mossy_stone_brick_slab",
+        ),
+        (
+            "securitycraft:reinforced_mud_brick_slab",
+            "minecraft:mud_brick_slab",
+        ),
+        (
+            "securitycraft:reinforced_nether_brick_slab",
+            "minecraft:nether_brick_slab",
+        ),
+        (
+            "securitycraft:reinforced_normal_stone_slab",
+            "minecraft:stone_slab",
+        ),
+        (
+            "securitycraft:reinforced_oxidized_cut_copper_slab",
+            "minecraft:oxidized_cut_copper_slab",
+        ),
+        (
+            "securitycraft:reinforced_polished_andesite_slab",
+            "minecraft:polished_andesite_slab",
+        ),
+        (
+            "securitycraft:reinforced_polished_blackstone_slab",
+            "minecraft:polished_blackstone_slab",
+        ),
+        (
+            "securitycraft:reinforced_polished_blackstone_brick_slab",
+            "minecraft:polished_blackstone_brick_slab",
+        ),
+        (
+            "securitycraft:reinforced_polished_deepslate_slab",
+            "minecraft:polished_deepslate_slab",
+        ),
+        (
+            "securitycraft:reinforced_polished_diorite_slab",
+            "minecraft:polished_diorite_slab",
         ),
     ];
     PAIRS.iter().find_map(|&(reinforced, vanilla)| {
@@ -1325,6 +1525,13 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
             &CONVERTED_PROPERTIES
         }
         "minecraft:tuff_stairs" | "securitycraft:reinforced_tuff_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:acacia_slab" | "securitycraft:reinforced_acacia_slab" => &SLAB_PROPERTIES,
+        "minecraft:andesite_slab" | "securitycraft:reinforced_andesite_slab" => &SLAB_PROPERTIES,
+        "minecraft:bamboo_mosaic_slab" | "securitycraft:reinforced_bamboo_mosaic_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:bamboo_slab" | "securitycraft:reinforced_bamboo_slab" => &SLAB_PROPERTIES,
+        "minecraft:birch_slab" | "securitycraft:reinforced_birch_slab" => &SLAB_PROPERTIES,
         "minecraft:acacia_stairs" | "securitycraft:reinforced_acacia_stairs" => {
             &CONVERTED_PROPERTIES
         }
@@ -1338,25 +1545,84 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
             &CONVERTED_PROPERTIES
         }
         "minecraft:birch_stairs" | "securitycraft:reinforced_birch_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:blackstone_slab" | "securitycraft:reinforced_blackstone_slab" => {
+            &SLAB_PROPERTIES
+        }
         "minecraft:blackstone_stairs" | "securitycraft:reinforced_blackstone_stairs" => {
             &CONVERTED_PROPERTIES
         }
+        "minecraft:brick_slab" | "securitycraft:reinforced_brick_slab" => &SLAB_PROPERTIES,
+        "minecraft:cherry_slab" | "securitycraft:reinforced_cherry_slab" => &SLAB_PROPERTIES,
         "minecraft:brick_stairs" | "securitycraft:reinforced_brick_stairs" => &CONVERTED_PROPERTIES,
         "minecraft:cherry_stairs" | "securitycraft:reinforced_cherry_stairs" => {
             &CONVERTED_PROPERTIES
         }
+        "minecraft:cobbled_deepslate_slab" | "securitycraft:reinforced_cobbled_deepslate_slab" => {
+            &SLAB_PROPERTIES
+        }
         "minecraft:cobbled_deepslate_stairs"
         | "securitycraft:reinforced_cobbled_deepslate_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:cobblestone_slab" | "securitycraft:reinforced_cobblestone_slab" => {
+            &SLAB_PROPERTIES
+        }
         "minecraft:cobblestone_stairs" | "securitycraft:reinforced_cobblestone_stairs" => {
             &CONVERTED_PROPERTIES
         }
+        "minecraft:crimson_slab" | "securitycraft:reinforced_crimson_slab" => &SLAB_PROPERTIES,
         "minecraft:crimson_stairs" | "securitycraft:reinforced_crimson_stairs" => {
             &CONVERTED_PROPERTIES
         }
+        "securitycraft:crystal_quartz_slab" | "securitycraft:reinforced_crystal_quartz_slab" => {
+            &SLAB_PROPERTIES
+        }
         "securitycraft:crystal_quartz_stairs"
         | "securitycraft:reinforced_crystal_quartz_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:cut_copper_slab" | "securitycraft:reinforced_cut_copper_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:cut_red_sandstone_slab" | "securitycraft:reinforced_cut_red_sandstone_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:cut_sandstone_slab" | "securitycraft:reinforced_cut_sandstone_slab" => {
+            &SLAB_PROPERTIES
+        }
         "minecraft:cut_copper_stairs" | "securitycraft:reinforced_cut_copper_stairs" => {
             &CONVERTED_PROPERTIES
+        }
+        "minecraft:dark_oak_slab" | "securitycraft:reinforced_dark_oak_slab" => &SLAB_PROPERTIES,
+        "minecraft:dark_prismarine_slab" | "securitycraft:reinforced_dark_prismarine_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:deepslate_brick_slab" | "securitycraft:reinforced_deepslate_brick_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:deepslate_tile_slab" | "securitycraft:reinforced_deepslate_tile_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:diorite_slab" | "securitycraft:reinforced_diorite_slab" => &SLAB_PROPERTIES,
+        "minecraft:end_stone_brick_slab" | "securitycraft:reinforced_end_stone_brick_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:exposed_cut_copper_slab"
+        | "securitycraft:reinforced_exposed_cut_copper_slab" => &SLAB_PROPERTIES,
+        "minecraft:granite_slab" | "securitycraft:reinforced_granite_slab" => &SLAB_PROPERTIES,
+        "minecraft:jungle_slab" | "securitycraft:reinforced_jungle_slab" => &SLAB_PROPERTIES,
+        "minecraft:mangrove_slab" | "securitycraft:reinforced_mangrove_slab" => &SLAB_PROPERTIES,
+        "minecraft:mossy_cobblestone_slab" | "securitycraft:reinforced_mossy_cobblestone_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:mossy_stone_brick_slab" | "securitycraft:reinforced_mossy_stone_brick_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:mud_brick_slab" | "securitycraft:reinforced_mud_brick_slab" => &SLAB_PROPERTIES,
+        "minecraft:nether_brick_slab" | "securitycraft:reinforced_nether_brick_slab" => {
+            &SLAB_PROPERTIES
+        }
+        "minecraft:stone_slab" | "securitycraft:reinforced_normal_stone_slab" => &SLAB_PROPERTIES,
+        "minecraft:oxidized_cut_copper_slab"
+        | "securitycraft:reinforced_oxidized_cut_copper_slab" => &SLAB_PROPERTIES,
+        "minecraft:polished_andesite_slab" | "securitycraft:reinforced_polished_andesite_slab" => {
+            &SLAB_PROPERTIES
         }
         "minecraft:dark_oak_stairs" | "securitycraft:reinforced_dark_oak_stairs" => {
             &CONVERTED_PROPERTIES
@@ -1401,10 +1667,19 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
         | "securitycraft:reinforced_oxidized_cut_copper_stairs" => &CONVERTED_PROPERTIES,
         "minecraft:polished_andesite_stairs"
         | "securitycraft:reinforced_polished_andesite_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:polished_blackstone_brick_slab"
+        | "securitycraft:reinforced_polished_blackstone_brick_slab" => &SLAB_PROPERTIES,
         "minecraft:polished_blackstone_brick_stairs"
         | "securitycraft:reinforced_polished_blackstone_brick_stairs" => &CONVERTED_PROPERTIES,
         "minecraft:polished_blackstone_stairs"
         | "securitycraft:reinforced_polished_blackstone_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:polished_blackstone_slab"
+        | "securitycraft:reinforced_polished_blackstone_slab" => &SLAB_PROPERTIES,
+        "minecraft:polished_deepslate_slab"
+        | "securitycraft:reinforced_polished_deepslate_slab" => &SLAB_PROPERTIES,
+        "minecraft:polished_diorite_slab" | "securitycraft:reinforced_polished_diorite_slab" => {
+            &SLAB_PROPERTIES
+        }
         "minecraft:polished_deepslate_stairs"
         | "securitycraft:reinforced_polished_deepslate_stairs" => &CONVERTED_PROPERTIES,
         "minecraft:polished_diorite_stairs"
@@ -1416,6 +1691,41 @@ pub fn converted_properties(target: &str) -> &'static [&'static str] {
         "minecraft:prismarine_stairs" | "securitycraft:reinforced_prismarine_stairs" => {
             &CONVERTED_PROPERTIES
         }
+        "minecraft:purpur_stairs" | "securitycraft:reinforced_purpur_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:quartz_stairs" | "securitycraft:reinforced_quartz_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:red_nether_brick_stairs"
+        | "securitycraft:reinforced_red_nether_brick_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:red_sandstone_stairs" | "securitycraft:reinforced_red_sandstone_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:sandstone_stairs" | "securitycraft:reinforced_sandstone_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "securitycraft:smooth_crystal_quartz_stairs"
+        | "securitycraft:reinforced_smooth_crystal_quartz_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:smooth_quartz_stairs" | "securitycraft:reinforced_smooth_quartz_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:smooth_red_sandstone_stairs"
+        | "securitycraft:reinforced_smooth_red_sandstone_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:smooth_sandstone_stairs"
+        | "securitycraft:reinforced_smooth_sandstone_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:spruce_stairs" | "securitycraft:reinforced_spruce_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:stone_brick_stairs" | "securitycraft:reinforced_stone_brick_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:stone_stairs" | "securitycraft:reinforced_stone_stairs" => &CONVERTED_PROPERTIES,
+        "minecraft:warped_stairs" | "securitycraft:reinforced_warped_stairs" => {
+            &CONVERTED_PROPERTIES
+        }
+        "minecraft:weathered_cut_copper_stairs"
+        | "securitycraft:reinforced_weathered_cut_copper_stairs" => &CONVERTED_PROPERTIES,
         "minecraft:oak_fence_gate" | "securitycraft:reinforced_oak_fence_gate" => {
             &FENCE_GATE_PROPERTIES
         }
@@ -4012,6 +4322,53 @@ mod tests {
     }
 
     #[test]
+    fn an_acacia_slab_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the acacia slab with
+        // its vanilla counterpart, as the jar's
+        // reinforced_acacia_slab model chain shows.
+        assert_eq!(
+            converted_block("minecraft:acacia_slab", true),
+            Some("securitycraft:reinforced_acacia_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_acacia_slab", false),
+            Some("minecraft:acacia_slab")
+        );
+    }
+
+    #[test]
+    fn converting_an_acacia_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:acacia_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick and
+        // tuff slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:acacia_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_acacia_slab"
+            ),
+            "securitycraft:reinforced_acacia_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_acacia_slab[type=double,waterlogged=false]",
+                "minecraft:acacia_slab"
+            ),
+            "minecraft:acacia_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_acacia_slab",
+                "minecraft:acacia_slab"
+            ),
+            "minecraft:acacia_slab"
+        );
+    }
+
+    #[test]
     fn an_andesite_stairs_pair_converts_both_ways() {
         assert_eq!(
             converted_block("minecraft:andesite_stairs", true),
@@ -4045,6 +4402,1665 @@ mod tests {
         assert_eq!(
             converted_properties("securitycraft:reinforced_andesite_stairs"),
             &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn an_andesite_slab_pair_converts_both_ways() {
+        // IReinforcedBlock's two maps also pair the andesite slab with
+        // its vanilla counterpart, as the jar's
+        // reinforced_andesite_slab model chain shows.
+        assert_eq!(
+            converted_block("minecraft:andesite_slab", true),
+            Some("securitycraft:reinforced_andesite_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_andesite_slab", false),
+            Some("minecraft:andesite_slab")
+        );
+    }
+
+    #[test]
+    fn converting_an_andesite_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:andesite_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff and acacia slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:andesite_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_andesite_slab"
+            ),
+            "securitycraft:reinforced_andesite_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_andesite_slab[type=double,waterlogged=false]",
+                "minecraft:andesite_slab"
+            ),
+            "minecraft:andesite_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_andesite_slab",
+                "minecraft:andesite_slab"
+            ),
+            "minecraft:andesite_slab"
+        );
+    }
+
+    #[test]
+    fn a_bamboo_mosaic_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_bamboo_mosaic_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:bamboo_mosaic_slab", true),
+            Some("securitycraft:reinforced_bamboo_mosaic_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_bamboo_mosaic_slab", false),
+            Some("minecraft:bamboo_mosaic_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_bamboo_mosaic_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:bamboo_mosaic_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia and andesite slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:bamboo_mosaic_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_bamboo_mosaic_slab"
+            ),
+            "securitycraft:reinforced_bamboo_mosaic_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_bamboo_mosaic_slab[type=double,waterlogged=false]",
+                "minecraft:bamboo_mosaic_slab"
+            ),
+            "minecraft:bamboo_mosaic_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_bamboo_mosaic_slab",
+                "minecraft:bamboo_mosaic_slab"
+            ),
+            "minecraft:bamboo_mosaic_slab"
+        );
+    }
+
+    #[test]
+    fn a_bamboo_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_bamboo_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:bamboo_slab", true),
+            Some("securitycraft:reinforced_bamboo_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_bamboo_slab", false),
+            Some("minecraft:bamboo_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_bamboo_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:bamboo_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite and bamboo mosaic slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:bamboo_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_bamboo_slab"
+            ),
+            "securitycraft:reinforced_bamboo_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_bamboo_slab[type=double,waterlogged=false]",
+                "minecraft:bamboo_slab"
+            ),
+            "minecraft:bamboo_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_bamboo_slab",
+                "minecraft:bamboo_slab"
+            ),
+            "minecraft:bamboo_slab"
+        );
+    }
+
+    #[test]
+    fn a_birch_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_birch_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:birch_slab", true),
+            Some("securitycraft:reinforced_birch_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_birch_slab", false),
+            Some("minecraft:birch_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_birch_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:birch_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite, bamboo mosaic and bamboo slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:birch_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_birch_slab"
+            ),
+            "securitycraft:reinforced_birch_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_birch_slab[type=double,waterlogged=false]",
+                "minecraft:birch_slab"
+            ),
+            "minecraft:birch_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_birch_slab",
+                "minecraft:birch_slab"
+            ),
+            "minecraft:birch_slab"
+        );
+    }
+
+    #[test]
+    fn a_blackstone_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_blackstone_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:blackstone_slab", true),
+            Some("securitycraft:reinforced_blackstone_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_blackstone_slab", false),
+            Some("minecraft:blackstone_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_blackstone_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:blackstone_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite, bamboo mosaic, bamboo and birch slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:blackstone_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_blackstone_slab"
+            ),
+            "securitycraft:reinforced_blackstone_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_blackstone_slab[type=double,waterlogged=false]",
+                "minecraft:blackstone_slab"
+            ),
+            "minecraft:blackstone_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_blackstone_slab",
+                "minecraft:blackstone_slab"
+            ),
+            "minecraft:blackstone_slab"
+        );
+    }
+
+    #[test]
+    fn a_brick_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_brick_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:brick_slab", true),
+            Some("securitycraft:reinforced_brick_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_brick_slab", false),
+            Some("minecraft:brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_brick_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:brick_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite, bamboo mosaic, bamboo, birch and blackstone
+        // slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_brick_slab"
+            ),
+            "securitycraft:reinforced_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_brick_slab[type=double,waterlogged=false]",
+                "minecraft:brick_slab"
+            ),
+            "minecraft:brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_brick_slab",
+                "minecraft:brick_slab"
+            ),
+            "minecraft:brick_slab"
+        );
+    }
+
+    #[test]
+    fn a_cherry_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_cherry_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:cherry_slab", true),
+            Some("securitycraft:reinforced_cherry_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_cherry_slab", false),
+            Some("minecraft:cherry_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_cherry_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:cherry_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite, bamboo mosaic, bamboo, birch, blackstone
+        // and brick slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:cherry_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_cherry_slab"
+            ),
+            "securitycraft:reinforced_cherry_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cherry_slab[type=double,waterlogged=false]",
+                "minecraft:cherry_slab"
+            ),
+            "minecraft:cherry_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cherry_slab",
+                "minecraft:cherry_slab"
+            ),
+            "minecraft:cherry_slab"
+        );
+    }
+
+    #[test]
+    fn a_cobbled_deepslate_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_cobbled_deepslate_slab whose
+        // blockstate, slab/slab-top models and loot all hang off the
+        // reinforced slab parents, so IReinforcedBlock pairs it with the
+        // vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:cobbled_deepslate_slab", true),
+            Some("securitycraft:reinforced_cobbled_deepslate_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_cobbled_deepslate_slab", false),
+            Some("minecraft:cobbled_deepslate_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_cobbled_deepslate_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:cobbled_deepslate_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite, bamboo mosaic, bamboo, birch, blackstone,
+        // brick and cherry slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:cobbled_deepslate_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_cobbled_deepslate_slab"
+            ),
+            "securitycraft:reinforced_cobbled_deepslate_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cobbled_deepslate_slab[type=double,waterlogged=false]",
+                "minecraft:cobbled_deepslate_slab"
+            ),
+            "minecraft:cobbled_deepslate_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cobbled_deepslate_slab",
+                "minecraft:cobbled_deepslate_slab"
+            ),
+            "minecraft:cobbled_deepslate_slab"
+        );
+    }
+
+    #[test]
+    fn a_cobblestone_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_cobblestone_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:cobblestone_slab", true),
+            Some("securitycraft:reinforced_cobblestone_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_cobblestone_slab", false),
+            Some("minecraft:cobblestone_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_cobblestone_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:cobblestone_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite, bamboo mosaic, bamboo, birch, blackstone,
+        // brick, cherry and cobbled deepslate slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:cobblestone_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_cobblestone_slab"
+            ),
+            "securitycraft:reinforced_cobblestone_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cobblestone_slab[type=double,waterlogged=false]",
+                "minecraft:cobblestone_slab"
+            ),
+            "minecraft:cobblestone_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cobblestone_slab",
+                "minecraft:cobblestone_slab"
+            ),
+            "minecraft:cobblestone_slab"
+        );
+    }
+
+    #[test]
+    fn a_crimson_slab_pair_converts_both_ways() {
+        // The jar carries a reinforced_crimson_slab whose blockstate,
+        // slab/slab-top models and loot all hang off the reinforced slab
+        // parents, so IReinforcedBlock pairs it with the vanilla slab.
+        assert_eq!(
+            converted_block("minecraft:crimson_slab", true),
+            Some("securitycraft:reinforced_crimson_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_crimson_slab", false),
+            Some("minecraft:crimson_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_crimson_slab_copies_type_and_waterlogged() {
+        // The artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock), and 26.3's
+        // minecraft:crimson_slab declares the same two properties
+        // (type bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the oak, polished tuff, tuff brick,
+        // tuff, acacia, andesite, bamboo mosaic, bamboo, birch, blackstone,
+        // brick, cherry, cobbled deepslate and cobblestone slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:crimson_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_crimson_slab"
+            ),
+            "securitycraft:reinforced_crimson_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_crimson_slab[type=double,waterlogged=false]",
+                "minecraft:crimson_slab"
+            ),
+            "minecraft:crimson_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_crimson_slab",
+                "minecraft:crimson_slab"
+            ),
+            "minecraft:crimson_slab"
+        );
+    }
+
+    #[test]
+    fn a_crystal_quartz_slab_pair_converts_both_ways() {
+        // The jar carries both crystal_quartz_slab and
+        // reinforced_crystal_quartz_slab (blockstate, slab/slab-top models,
+        // item model and loot), so IReinforcedBlock pairs them. This is the
+        // first slab pair whose counterpart is the jar's own block, exactly
+        // as the crystal quartz stairs pair already is.
+        assert_eq!(
+            converted_block("securitycraft:crystal_quartz_slab", true),
+            Some("securitycraft:reinforced_crystal_quartz_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_crystal_quartz_slab", false),
+            Some("securitycraft:crystal_quartz_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_crystal_quartz_slab_copies_type_and_waterlogged() {
+        // Both slabs hang off the carried reinforced slab parents, and the
+        // artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED (its
+        // class implements SimpleWaterloggedBlock); 26.3's quartz slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the crimson, cobblestone and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "securitycraft:crystal_quartz_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_crystal_quartz_slab"
+            ),
+            "securitycraft:reinforced_crystal_quartz_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_crystal_quartz_slab[type=double,waterlogged=false]",
+                "securitycraft:crystal_quartz_slab"
+            ),
+            "securitycraft:crystal_quartz_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_crystal_quartz_slab",
+                "securitycraft:crystal_quartz_slab"
+            ),
+            "securitycraft:crystal_quartz_slab"
+        );
+    }
+
+    #[test]
+    fn a_cut_copper_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_cut_copper_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:cut_copper_slab.
+        assert_eq!(
+            converted_block("minecraft:cut_copper_slab", true),
+            Some("securitycraft:reinforced_cut_copper_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_cut_copper_slab", false),
+            Some("minecraft:cut_copper_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_cut_copper_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's cut copper
+        // slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the crystal quartz, crimson, cobblestone
+        // and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:cut_copper_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_cut_copper_slab"
+            ),
+            "securitycraft:reinforced_cut_copper_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cut_copper_slab[type=double,waterlogged=false]",
+                "minecraft:cut_copper_slab"
+            ),
+            "minecraft:cut_copper_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cut_copper_slab",
+                "minecraft:cut_copper_slab"
+            ),
+            "minecraft:cut_copper_slab"
+        );
+    }
+
+    #[test]
+    fn a_cut_red_sandstone_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_cut_red_sandstone_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:cut_red_sandstone_slab.
+        assert_eq!(
+            converted_block("minecraft:cut_red_sandstone_slab", true),
+            Some("securitycraft:reinforced_cut_red_sandstone_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_cut_red_sandstone_slab", false),
+            Some("minecraft:cut_red_sandstone_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_cut_red_sandstone_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's cut red
+        // sandstone slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the cut copper and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:cut_red_sandstone_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_cut_red_sandstone_slab"
+            ),
+            "securitycraft:reinforced_cut_red_sandstone_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cut_red_sandstone_slab[type=double,waterlogged=false]",
+                "minecraft:cut_red_sandstone_slab"
+            ),
+            "minecraft:cut_red_sandstone_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cut_red_sandstone_slab",
+                "minecraft:cut_red_sandstone_slab"
+            ),
+            "minecraft:cut_red_sandstone_slab"
+        );
+    }
+
+    #[test]
+    fn a_cut_sandstone_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_cut_sandstone_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:cut_sandstone_slab.
+        assert_eq!(
+            converted_block("minecraft:cut_sandstone_slab", true),
+            Some("securitycraft:reinforced_cut_sandstone_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_cut_sandstone_slab", false),
+            Some("minecraft:cut_sandstone_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_cut_sandstone_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's cut sandstone
+        // slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the cut red sandstone and earlier slab
+        // pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:cut_sandstone_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_cut_sandstone_slab"
+            ),
+            "securitycraft:reinforced_cut_sandstone_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cut_sandstone_slab[type=double,waterlogged=false]",
+                "minecraft:cut_sandstone_slab"
+            ),
+            "minecraft:cut_sandstone_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_cut_sandstone_slab",
+                "minecraft:cut_sandstone_slab"
+            ),
+            "minecraft:cut_sandstone_slab"
+        );
+    }
+
+    #[test]
+    fn a_dark_oak_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_dark_oak_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:dark_oak_slab.
+        assert_eq!(
+            converted_block("minecraft:dark_oak_slab", true),
+            Some("securitycraft:reinforced_dark_oak_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_dark_oak_slab", false),
+            Some("minecraft:dark_oak_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_dark_oak_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's dark oak slab
+        // template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the cut sandstone and earlier slab
+        // pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:dark_oak_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_dark_oak_slab"
+            ),
+            "securitycraft:reinforced_dark_oak_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_dark_oak_slab[type=double,waterlogged=false]",
+                "minecraft:dark_oak_slab"
+            ),
+            "minecraft:dark_oak_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_dark_oak_slab",
+                "minecraft:dark_oak_slab"
+            ),
+            "minecraft:dark_oak_slab"
+        );
+    }
+
+    #[test]
+    fn a_dark_prismarine_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_dark_prismarine_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:dark_prismarine_slab.
+        assert_eq!(
+            converted_block("minecraft:dark_prismarine_slab", true),
+            Some("securitycraft:reinforced_dark_prismarine_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_dark_prismarine_slab", false),
+            Some("minecraft:dark_prismarine_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_dark_prismarine_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's dark
+        // prismarine slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the dark oak and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:dark_prismarine_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_dark_prismarine_slab"
+            ),
+            "securitycraft:reinforced_dark_prismarine_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_dark_prismarine_slab[type=double,waterlogged=false]",
+                "minecraft:dark_prismarine_slab"
+            ),
+            "minecraft:dark_prismarine_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_dark_prismarine_slab",
+                "minecraft:dark_prismarine_slab"
+            ),
+            "minecraft:dark_prismarine_slab"
+        );
+    }
+
+    #[test]
+    fn a_deepslate_brick_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_deepslate_brick_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:deepslate_brick_slab.
+        assert_eq!(
+            converted_block("minecraft:deepslate_brick_slab", true),
+            Some("securitycraft:reinforced_deepslate_brick_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_deepslate_brick_slab", false),
+            Some("minecraft:deepslate_brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_deepslate_brick_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's deepslate
+        // brick slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the dark prismarine and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:deepslate_brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_deepslate_brick_slab"
+            ),
+            "securitycraft:reinforced_deepslate_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_deepslate_brick_slab[type=double,waterlogged=false]",
+                "minecraft:deepslate_brick_slab"
+            ),
+            "minecraft:deepslate_brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_deepslate_brick_slab",
+                "minecraft:deepslate_brick_slab"
+            ),
+            "minecraft:deepslate_brick_slab"
+        );
+    }
+
+    #[test]
+    fn a_deepslate_tile_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_deepslate_tile_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:deepslate_tile_slab.
+        assert_eq!(
+            converted_block("minecraft:deepslate_tile_slab", true),
+            Some("securitycraft:reinforced_deepslate_tile_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_deepslate_tile_slab", false),
+            Some("minecraft:deepslate_tile_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_deepslate_tile_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's deepslate
+        // tile slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the deepslate brick and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:deepslate_tile_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_deepslate_tile_slab"
+            ),
+            "securitycraft:reinforced_deepslate_tile_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_deepslate_tile_slab[type=double,waterlogged=false]",
+                "minecraft:deepslate_tile_slab"
+            ),
+            "minecraft:deepslate_tile_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_deepslate_tile_slab",
+                "minecraft:deepslate_tile_slab"
+            ),
+            "minecraft:deepslate_tile_slab"
+        );
+    }
+
+    #[test]
+    fn a_diorite_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_diorite_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:diorite_slab.
+        assert_eq!(
+            converted_block("minecraft:diorite_slab", true),
+            Some("securitycraft:reinforced_diorite_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_diorite_slab", false),
+            Some("minecraft:diorite_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_diorite_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's diorite slab
+        // template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the deepslate tile and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:diorite_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_diorite_slab"
+            ),
+            "securitycraft:reinforced_diorite_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_diorite_slab[type=double,waterlogged=false]",
+                "minecraft:diorite_slab"
+            ),
+            "minecraft:diorite_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_diorite_slab",
+                "minecraft:diorite_slab"
+            ),
+            "minecraft:diorite_slab"
+        );
+    }
+
+    #[test]
+    fn an_end_stone_brick_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_end_stone_brick_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:end_stone_brick_slab.
+        assert_eq!(
+            converted_block("minecraft:end_stone_brick_slab", true),
+            Some("securitycraft:reinforced_end_stone_brick_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_end_stone_brick_slab", false),
+            Some("minecraft:end_stone_brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_an_end_stone_brick_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's end stone brick
+        // slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the diorite and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:end_stone_brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_end_stone_brick_slab"
+            ),
+            "securitycraft:reinforced_end_stone_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_end_stone_brick_slab[type=double,waterlogged=false]",
+                "minecraft:end_stone_brick_slab"
+            ),
+            "minecraft:end_stone_brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_end_stone_brick_slab",
+                "minecraft:end_stone_brick_slab"
+            ),
+            "minecraft:end_stone_brick_slab"
+        );
+    }
+
+    #[test]
+    fn an_exposed_cut_copper_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_exposed_cut_copper_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:exposed_cut_copper_slab.
+        assert_eq!(
+            converted_block("minecraft:exposed_cut_copper_slab", true),
+            Some("securitycraft:reinforced_exposed_cut_copper_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_exposed_cut_copper_slab", false),
+            Some("minecraft:exposed_cut_copper_slab")
+        );
+    }
+
+    #[test]
+    fn converting_an_exposed_cut_copper_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's exposed cut
+        // copper slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the end stone brick and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:exposed_cut_copper_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_exposed_cut_copper_slab"
+            ),
+            "securitycraft:reinforced_exposed_cut_copper_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_exposed_cut_copper_slab[type=double,waterlogged=false]",
+                "minecraft:exposed_cut_copper_slab"
+            ),
+            "minecraft:exposed_cut_copper_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_exposed_cut_copper_slab",
+                "minecraft:exposed_cut_copper_slab"
+            ),
+            "minecraft:exposed_cut_copper_slab"
+        );
+    }
+
+    #[test]
+    fn a_granite_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_granite_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:granite_slab.
+        assert_eq!(
+            converted_block("minecraft:granite_slab", true),
+            Some("securitycraft:reinforced_granite_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_granite_slab", false),
+            Some("minecraft:granite_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_granite_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's granite slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the exposed cut copper and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:granite_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_granite_slab"
+            ),
+            "securitycraft:reinforced_granite_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_granite_slab[type=double,waterlogged=false]",
+                "minecraft:granite_slab"
+            ),
+            "minecraft:granite_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_granite_slab",
+                "minecraft:granite_slab"
+            ),
+            "minecraft:granite_slab"
+        );
+    }
+
+    #[test]
+    fn a_jungle_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_jungle_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:jungle_slab.
+        assert_eq!(
+            converted_block("minecraft:jungle_slab", true),
+            Some("securitycraft:reinforced_jungle_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_jungle_slab", false),
+            Some("minecraft:jungle_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_jungle_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's jungle slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the granite and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:jungle_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_jungle_slab"
+            ),
+            "securitycraft:reinforced_jungle_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_jungle_slab[type=double,waterlogged=false]",
+                "minecraft:jungle_slab"
+            ),
+            "minecraft:jungle_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_jungle_slab",
+                "minecraft:jungle_slab"
+            ),
+            "minecraft:jungle_slab"
+        );
+    }
+
+    #[test]
+    fn a_mangrove_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_mangrove_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:mangrove_slab.
+        assert_eq!(
+            converted_block("minecraft:mangrove_slab", true),
+            Some("securitycraft:reinforced_mangrove_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_mangrove_slab", false),
+            Some("minecraft:mangrove_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_mangrove_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's mangrove slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the jungle and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:mangrove_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_mangrove_slab"
+            ),
+            "securitycraft:reinforced_mangrove_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mangrove_slab[type=double,waterlogged=false]",
+                "minecraft:mangrove_slab"
+            ),
+            "minecraft:mangrove_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mangrove_slab",
+                "minecraft:mangrove_slab"
+            ),
+            "minecraft:mangrove_slab"
+        );
+    }
+
+    #[test]
+    fn a_mossy_cobblestone_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_mossy_cobblestone_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:mossy_cobblestone_slab.
+        assert_eq!(
+            converted_block("minecraft:mossy_cobblestone_slab", true),
+            Some("securitycraft:reinforced_mossy_cobblestone_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_mossy_cobblestone_slab", false),
+            Some("minecraft:mossy_cobblestone_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_mossy_cobblestone_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's mossy cobblestone slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the mangrove and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:mossy_cobblestone_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_mossy_cobblestone_slab"
+            ),
+            "securitycraft:reinforced_mossy_cobblestone_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mossy_cobblestone_slab[type=double,waterlogged=false]",
+                "minecraft:mossy_cobblestone_slab"
+            ),
+            "minecraft:mossy_cobblestone_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mossy_cobblestone_slab",
+                "minecraft:mossy_cobblestone_slab"
+            ),
+            "minecraft:mossy_cobblestone_slab"
+        );
+    }
+
+    #[test]
+    fn a_mossy_stone_brick_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_mossy_stone_brick_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:mossy_stone_brick_slab.
+        assert_eq!(
+            converted_block("minecraft:mossy_stone_brick_slab", true),
+            Some("securitycraft:reinforced_mossy_stone_brick_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_mossy_stone_brick_slab", false),
+            Some("minecraft:mossy_stone_brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_mossy_stone_brick_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's mossy stone brick slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the mossy cobblestone and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:mossy_stone_brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_mossy_stone_brick_slab"
+            ),
+            "securitycraft:reinforced_mossy_stone_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mossy_stone_brick_slab[type=double,waterlogged=false]",
+                "minecraft:mossy_stone_brick_slab"
+            ),
+            "minecraft:mossy_stone_brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mossy_stone_brick_slab",
+                "minecraft:mossy_stone_brick_slab"
+            ),
+            "minecraft:mossy_stone_brick_slab"
+        );
+    }
+
+    #[test]
+    fn a_mud_brick_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_mud_brick_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:mud_brick_slab.
+        assert_eq!(
+            converted_block("minecraft:mud_brick_slab", true),
+            Some("securitycraft:reinforced_mud_brick_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_mud_brick_slab", false),
+            Some("minecraft:mud_brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_mud_brick_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's mud brick slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the mossy stone brick and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:mud_brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_mud_brick_slab"
+            ),
+            "securitycraft:reinforced_mud_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mud_brick_slab[type=double,waterlogged=false]",
+                "minecraft:mud_brick_slab"
+            ),
+            "minecraft:mud_brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_mud_brick_slab",
+                "minecraft:mud_brick_slab"
+            ),
+            "minecraft:mud_brick_slab"
+        );
+    }
+
+    #[test]
+    fn a_nether_brick_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_nether_brick_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:nether_brick_slab.
+        assert_eq!(
+            converted_block("minecraft:nether_brick_slab", true),
+            Some("securitycraft:reinforced_nether_brick_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_nether_brick_slab", false),
+            Some("minecraft:nether_brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_nether_brick_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's nether brick slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the mud brick and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:nether_brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_nether_brick_slab"
+            ),
+            "securitycraft:reinforced_nether_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_nether_brick_slab[type=double,waterlogged=false]",
+                "minecraft:nether_brick_slab"
+            ),
+            "minecraft:nether_brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_nether_brick_slab",
+                "minecraft:nether_brick_slab"
+            ),
+            "minecraft:nether_brick_slab"
+        );
+    }
+
+    #[test]
+    fn a_normal_stone_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_normal_stone_slab (blockstate, slab/slab-top
+        // models, item model and loot), so IReinforcedBlock pairs it with the
+        // vanilla minecraft:stone_slab.
+        assert_eq!(
+            converted_block("minecraft:stone_slab", true),
+            Some("securitycraft:reinforced_normal_stone_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_normal_stone_slab", false),
+            Some("minecraft:stone_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_normal_stone_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's stone slab
+        // template declares the same two properties (type bottom/double/top,
+        // waterlogged false/true, six states), so convertTo* copies both, as
+        // the mud brick and earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:stone_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_normal_stone_slab"
+            ),
+            "securitycraft:reinforced_normal_stone_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_normal_stone_slab[type=double,waterlogged=false]",
+                "minecraft:stone_slab"
+            ),
+            "minecraft:stone_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_normal_stone_slab",
+                "minecraft:stone_slab"
+            ),
+            "minecraft:stone_slab"
+        );
+    }
+
+    #[test]
+    fn an_oxidized_cut_copper_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_oxidized_cut_copper_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:oxidized_cut_copper_slab.
+        assert_eq!(
+            converted_block("minecraft:oxidized_cut_copper_slab", true),
+            Some("securitycraft:reinforced_oxidized_cut_copper_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_oxidized_cut_copper_slab", false),
+            Some("minecraft:oxidized_cut_copper_slab")
+        );
+    }
+
+    #[test]
+    fn converting_an_oxidized_cut_copper_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's oxidized cut
+        // copper slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:oxidized_cut_copper_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_oxidized_cut_copper_slab"
+            ),
+            "securitycraft:reinforced_oxidized_cut_copper_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_oxidized_cut_copper_slab[type=double,waterlogged=false]",
+                "minecraft:oxidized_cut_copper_slab"
+            ),
+            "minecraft:oxidized_cut_copper_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_oxidized_cut_copper_slab",
+                "minecraft:oxidized_cut_copper_slab"
+            ),
+            "minecraft:oxidized_cut_copper_slab"
+        );
+    }
+
+    #[test]
+    fn a_polished_andesite_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_polished_andesite_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:polished_andesite_slab.
+        assert_eq!(
+            converted_block("minecraft:polished_andesite_slab", true),
+            Some("securitycraft:reinforced_polished_andesite_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_polished_andesite_slab", false),
+            Some("minecraft:polished_andesite_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_polished_andesite_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's polished
+        // andesite slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:polished_andesite_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_polished_andesite_slab"
+            ),
+            "securitycraft:reinforced_polished_andesite_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_andesite_slab[type=double,waterlogged=false]",
+                "minecraft:polished_andesite_slab"
+            ),
+            "minecraft:polished_andesite_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_andesite_slab",
+                "minecraft:polished_andesite_slab"
+            ),
+            "minecraft:polished_andesite_slab"
+        );
+    }
+
+    #[test]
+    fn a_polished_blackstone_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_polished_blackstone_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:polished_blackstone_slab.
+        assert_eq!(
+            converted_block("minecraft:polished_blackstone_slab", true),
+            Some("securitycraft:reinforced_polished_blackstone_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_polished_blackstone_slab", false),
+            Some("minecraft:polished_blackstone_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_polished_blackstone_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's polished
+        // blackstone slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:polished_blackstone_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_polished_blackstone_slab"
+            ),
+            "securitycraft:reinforced_polished_blackstone_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_blackstone_slab[type=double,waterlogged=false]",
+                "minecraft:polished_blackstone_slab"
+            ),
+            "minecraft:polished_blackstone_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_blackstone_slab",
+                "minecraft:polished_blackstone_slab"
+            ),
+            "minecraft:polished_blackstone_slab"
+        );
+    }
+
+    #[test]
+    fn a_polished_blackstone_brick_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_polished_blackstone_brick_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:polished_blackstone_brick_slab.
+        assert_eq!(
+            converted_block("minecraft:polished_blackstone_brick_slab", true),
+            Some("securitycraft:reinforced_polished_blackstone_brick_slab")
+        );
+        assert_eq!(
+            converted_block(
+                "securitycraft:reinforced_polished_blackstone_brick_slab",
+                false
+            ),
+            Some("minecraft:polished_blackstone_brick_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_polished_blackstone_brick_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's polished
+        // blackstone brick slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:polished_blackstone_brick_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_polished_blackstone_brick_slab"
+            ),
+            "securitycraft:reinforced_polished_blackstone_brick_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_blackstone_brick_slab[type=double,waterlogged=false]",
+                "minecraft:polished_blackstone_brick_slab"
+            ),
+            "minecraft:polished_blackstone_brick_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_blackstone_brick_slab",
+                "minecraft:polished_blackstone_brick_slab"
+            ),
+            "minecraft:polished_blackstone_brick_slab"
+        );
+    }
+
+    #[test]
+    fn a_polished_deepslate_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_polished_deepslate_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:polished_deepslate_slab.
+        assert_eq!(
+            converted_block("minecraft:polished_deepslate_slab", true),
+            Some("securitycraft:reinforced_polished_deepslate_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_polished_deepslate_slab", false),
+            Some("minecraft:polished_deepslate_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_polished_deepslate_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's polished
+        // deepslate slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:polished_deepslate_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_polished_deepslate_slab"
+            ),
+            "securitycraft:reinforced_polished_deepslate_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_deepslate_slab[type=double,waterlogged=false]",
+                "minecraft:polished_deepslate_slab"
+            ),
+            "minecraft:polished_deepslate_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_deepslate_slab",
+                "minecraft:polished_deepslate_slab"
+            ),
+            "minecraft:polished_deepslate_slab"
+        );
+    }
+
+    #[test]
+    fn a_polished_diorite_slab_pair_converts_both_ways() {
+        // The jar carries reinforced_polished_diorite_slab (blockstate,
+        // slab/slab-top models, item model and loot), so IReinforcedBlock pairs
+        // it with the vanilla minecraft:polished_diorite_slab.
+        assert_eq!(
+            converted_block("minecraft:polished_diorite_slab", true),
+            Some("securitycraft:reinforced_polished_diorite_slab")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_polished_diorite_slab", false),
+            Some("minecraft:polished_diorite_slab")
+        );
+    }
+
+    #[test]
+    fn converting_a_polished_diorite_slab_copies_type_and_waterlogged() {
+        // The reinforced slab hangs off the carried reinforced slab parents,
+        // and the artefact's ReinforcedSlabBlock declares TYPE and WATERLOGGED
+        // (its class implements SimpleWaterloggedBlock); 26.3's polished
+        // diorite slab template declares the same two properties (type
+        // bottom/double/top, waterlogged false/true, six states), so
+        // convertTo* copies both, as the earlier slab pairs do.
+        assert_eq!(
+            converted_state(
+                "minecraft:polished_diorite_slab[type=top,waterlogged=true]",
+                "securitycraft:reinforced_polished_diorite_slab"
+            ),
+            "securitycraft:reinforced_polished_diorite_slab[type=top,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_diorite_slab[type=double,waterlogged=false]",
+                "minecraft:polished_diorite_slab"
+            ),
+            "minecraft:polished_diorite_slab[type=double,waterlogged=false]"
+        );
+        // A source with no properties leaves the target at its default state.
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_polished_diorite_slab",
+                "minecraft:polished_diorite_slab"
+            ),
+            "minecraft:polished_diorite_slab"
         );
     }
 
@@ -5307,6 +7323,536 @@ mod tests {
         );
         assert_eq!(
             converted_properties("securitycraft:reinforced_prismarine_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_purpur_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:purpur_stairs", true),
+            Some("securitycraft:reinforced_purpur_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_purpur_stairs", false),
+            Some("minecraft:purpur_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_purpur_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:purpur_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:purpur_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_purpur_stairs"
+            ),
+            "securitycraft:reinforced_purpur_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_purpur_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:purpur_stairs"
+            ),
+            "minecraft:purpur_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_purpur_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_quartz_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:quartz_stairs", true),
+            Some("securitycraft:reinforced_quartz_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_quartz_stairs", false),
+            Some("minecraft:quartz_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_quartz_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:quartz_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_quartz_stairs"
+            ),
+            "securitycraft:reinforced_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_quartz_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:quartz_stairs"
+            ),
+            "minecraft:quartz_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_quartz_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_red_nether_brick_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:red_nether_brick_stairs", true),
+            Some("securitycraft:reinforced_red_nether_brick_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_red_nether_brick_stairs", false),
+            Some("minecraft:red_nether_brick_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_red_nether_brick_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:red_nether_brick_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:red_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_red_nether_brick_stairs"
+            ),
+            "securitycraft:reinforced_red_nether_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_red_nether_brick_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:red_nether_brick_stairs"
+            ),
+            "minecraft:red_nether_brick_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_red_nether_brick_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_red_sandstone_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:red_sandstone_stairs", true),
+            Some("securitycraft:reinforced_red_sandstone_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_red_sandstone_stairs", false),
+            Some("minecraft:red_sandstone_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_red_sandstone_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:red_sandstone_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_red_sandstone_stairs"
+            ),
+            "securitycraft:reinforced_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_red_sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:red_sandstone_stairs"
+            ),
+            "minecraft:red_sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_red_sandstone_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_sandstone_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:sandstone_stairs", true),
+            Some("securitycraft:reinforced_sandstone_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_sandstone_stairs", false),
+            Some("minecraft:sandstone_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_sandstone_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:sandstone_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_sandstone_stairs"
+            ),
+            "securitycraft:reinforced_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:sandstone_stairs"
+            ),
+            "minecraft:sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_sandstone_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_smooth_crystal_quartz_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("securitycraft:smooth_crystal_quartz_stairs", true),
+            Some("securitycraft:reinforced_smooth_crystal_quartz_stairs")
+        );
+        assert_eq!(
+            converted_block(
+                "securitycraft:reinforced_smooth_crystal_quartz_stairs",
+                false
+            ),
+            Some("securitycraft:smooth_crystal_quartz_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_smooth_crystal_quartz_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and the
+        // minecraft:quartz_stairs template schema carries the same four (80 states).
+        // The counterpart is jar-own securitycraft:smooth_crystal_quartz_stairs
+        // (no vanilla minecraft:smooth_crystal_quartz_stairs exists at 26.3).
+        assert_eq!(
+            converted_state(
+                "securitycraft:smooth_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_smooth_crystal_quartz_stairs"
+            ),
+            "securitycraft:reinforced_smooth_crystal_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_smooth_crystal_quartz_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "securitycraft:smooth_crystal_quartz_stairs"
+            ),
+            "securitycraft:smooth_crystal_quartz_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_smooth_crystal_quartz_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_smooth_quartz_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:smooth_quartz_stairs", true),
+            Some("securitycraft:reinforced_smooth_quartz_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_smooth_quartz_stairs", false),
+            Some("minecraft:smooth_quartz_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_smooth_quartz_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:smooth_quartz_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:smooth_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_smooth_quartz_stairs"
+            ),
+            "securitycraft:reinforced_smooth_quartz_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_smooth_quartz_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:smooth_quartz_stairs"
+            ),
+            "minecraft:smooth_quartz_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_smooth_quartz_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_smooth_red_sandstone_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:smooth_red_sandstone_stairs", true),
+            Some("securitycraft:reinforced_smooth_red_sandstone_stairs")
+        );
+        assert_eq!(
+            converted_block(
+                "securitycraft:reinforced_smooth_red_sandstone_stairs",
+                false
+            ),
+            Some("minecraft:smooth_red_sandstone_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_smooth_red_sandstone_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:smooth_red_sandstone_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:smooth_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_smooth_red_sandstone_stairs"
+            ),
+            "securitycraft:reinforced_smooth_red_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_smooth_red_sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:smooth_red_sandstone_stairs"
+            ),
+            "minecraft:smooth_red_sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_smooth_red_sandstone_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_smooth_sandstone_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:smooth_sandstone_stairs", true),
+            Some("securitycraft:reinforced_smooth_sandstone_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_smooth_sandstone_stairs", false),
+            Some("minecraft:smooth_sandstone_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_smooth_sandstone_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:smooth_sandstone_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:smooth_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_smooth_sandstone_stairs"
+            ),
+            "securitycraft:reinforced_smooth_sandstone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_smooth_sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:smooth_sandstone_stairs"
+            ),
+            "minecraft:smooth_sandstone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_smooth_sandstone_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_spruce_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:spruce_stairs", true),
+            Some("securitycraft:reinforced_spruce_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_spruce_stairs", false),
+            Some("minecraft:spruce_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_spruce_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:spruce_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:spruce_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_spruce_stairs"
+            ),
+            "securitycraft:reinforced_spruce_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_spruce_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:spruce_stairs"
+            ),
+            "minecraft:spruce_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_spruce_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_stone_brick_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:stone_brick_stairs", true),
+            Some("securitycraft:reinforced_stone_brick_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_stone_brick_stairs", false),
+            Some("minecraft:stone_brick_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_stone_brick_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:stone_brick_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_stone_brick_stairs"
+            ),
+            "securitycraft:reinforced_stone_brick_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_stone_brick_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:stone_brick_stairs"
+            ),
+            "minecraft:stone_brick_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_stone_brick_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_stone_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:stone_stairs", true),
+            Some("securitycraft:reinforced_stone_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_stone_stairs", false),
+            Some("minecraft:stone_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_stone_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:stone_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:stone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_stone_stairs"
+            ),
+            "securitycraft:reinforced_stone_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_stone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:stone_stairs"
+            ),
+            "minecraft:stone_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_stone_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_warped_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:warped_stairs", true),
+            Some("securitycraft:reinforced_warped_stairs")
+        );
+        assert_eq!(
+            converted_block("securitycraft:reinforced_warped_stairs", false),
+            Some("minecraft:warped_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_warped_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:warped_stairs schema carries the same four (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:warped_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_warped_stairs"
+            ),
+            "securitycraft:reinforced_warped_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_warped_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:warped_stairs"
+            ),
+            "minecraft:warped_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_warped_stairs"),
+            &["facing", "half", "shape", "waterlogged"][..]
+        );
+    }
+
+    #[test]
+    fn a_weathered_cut_copper_stairs_pair_converts_both_ways() {
+        assert_eq!(
+            converted_block("minecraft:weathered_cut_copper_stairs", true),
+            Some("securitycraft:reinforced_weathered_cut_copper_stairs")
+        );
+        assert_eq!(
+            converted_block(
+                "securitycraft:reinforced_weathered_cut_copper_stairs",
+                false
+            ),
+            Some("minecraft:weathered_cut_copper_stairs")
+        );
+    }
+
+    #[test]
+    fn converting_a_weathered_cut_copper_stairs_copies_all_four_properties() {
+        // The artefact ReinforcedStairsBlock declares FACING, HALF, SHAPE
+        // and its own WATERLOGGED (SimpleWaterloggedBlock), and 26.3's
+        // minecraft:weathered_cut_copper_stairs schema carries the same four
+        // (80 states).
+        assert_eq!(
+            converted_state(
+                "minecraft:weathered_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]",
+                "securitycraft:reinforced_weathered_cut_copper_stairs"
+            ),
+            "securitycraft:reinforced_weathered_cut_copper_stairs[facing=east,half=top,shape=inner_left,waterlogged=true]"
+        );
+        assert_eq!(
+            converted_state(
+                "securitycraft:reinforced_weathered_cut_copper_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]",
+                "minecraft:weathered_cut_copper_stairs"
+            ),
+            "minecraft:weathered_cut_copper_stairs[facing=south,half=bottom,shape=outer_right,waterlogged=false]"
+        );
+        assert_eq!(
+            converted_properties("securitycraft:reinforced_weathered_cut_copper_stairs"),
             &["facing", "half", "shape", "waterlogged"][..]
         );
     }
